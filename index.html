@@ -170,7 +170,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v1</span></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v2</span></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -190,7 +190,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- SEÇÃO ROTEIRO -->
 <section class="sec active" id="sec-roteiro">
   <div class="sec-title">&#128197; Roteiro</div>
-  <div class="sec-sub">11 dias · 18 a 28 de maio de 2027</div>
+  <div class="sec-sub">11 dias · 18 a 28 de maio de 2027 · <span style="opacity:.7">arraste para o lado para trocar o dia ↔</span></div>
   <div class="day-tabs" id="dayTabs"></div>
   <div id="dayContent"></div>
 </section>
@@ -534,8 +534,13 @@ function renderDayTabs(){
   showDay(0);
 }
 function showDay(i,el){
+  i=Math.max(0,Math.min(DAYS.length-1,i));
   _curDayIdx=i;
-  if(el){document.querySelectorAll('.day-tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');}
+  const tabEls=document.querySelectorAll('.day-tab');
+  tabEls.forEach(t=>t.classList.remove('active'));
+  const active=el||tabEls[i];
+  if(active){active.classList.add('active');
+    active.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});}
   const d=DAYS[i];
   const items=d.items.map(it=>
     `<div class="tl-item">
@@ -785,7 +790,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=2').catch(()=>{}));
 }
 
 /* ============ INIT ============ */
@@ -802,6 +807,29 @@ addMsg("Olá! Sou o guia da viagem a Orlando 2027. Pergunte sobre os parques, fi
   js.onload=initMap;document.body.appendChild(js);
 })();
 
+/* ============ SWIPE ENTRE DIAS ============ */
+(function(){
+  const area=document.getElementById('dayContent');
+  if(!area)return;
+  let x0=0,y0=0,active=false,fromHandle=false;
+  const THRESH=50; // px mínimos horizontais
+  function start(x,y,target){
+    x0=x;y0=y;active=true;
+    fromHandle=!!(target&&target.closest&&target.closest('.drag-handle'));
+  }
+  function end(x,y){
+    if(!active)return;active=false;
+    if(fromHandle)return; // não interferir no reordenamento de cards
+    const dx=x-x0,dy=y-y0;
+    if(Math.abs(dx)<THRESH||Math.abs(dx)<=Math.abs(dy))return; // precisa ser gesto horizontal
+    showDay(_curDayIdx+(dx<0?1:-1)); // esquerda=próximo, direita=anterior
+  }
+  area.addEventListener('touchstart',e=>{const t=e.touches[0];start(t.clientX,t.clientY,e.target);},{passive:true});
+  area.addEventListener('touchend',e=>{const t=e.changedTouches[0];end(t.clientX,t.clientY);},{passive:true});
+  // suporte a mouse (desktop): arrastar segurando o botão
+  area.addEventListener('mousedown',e=>start(e.clientX,e.clientY,e.target));
+  area.addEventListener('mouseup',e=>end(e.clientX,e.clientY));
+})();
 </script>
 </body>
 </html>
