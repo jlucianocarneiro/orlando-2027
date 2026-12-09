@@ -179,7 +179,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v3</span></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v4</span></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -207,7 +207,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- SEÇÃO CHAT IA -->
 <section class="sec" id="sec-chat">
   <div class="sec-title">&#129302; Guia IA</div>
-  <div class="sec-sub">Pergunte sobre atrações, filas, parques e dicas</div>
+  <div class="sec-sub">Pergunte sobre atrações, filas, parques e dicas · configure a IA e a voz em Info &rarr; Configurações</div>
   <div class="chat-chips" id="chatChips"></div>
   <div class="chat-wrap">
     <div class="chat-msgs" id="chatMsgs"></div>
@@ -602,7 +602,31 @@ function renderInfo(){
   </div>
   <div class="card"><h3>👥 Viajantes</h3>
     <div class="info-row"><span class="lbl">Luciano · Greice · Davi</span><span class="val">3 pessoas</span></div>
+  </div>
+  <div class="card"><h3>🤖 Configurações da IA</h3>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 10px">Cole uma chave da API do Google (Gemini) para liberar respostas livres do guia — histórias dos parques, dúvidas abertas, sugestões sob medida. Sem chave, o guia responde pelo banco local.</p>
+    <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Chave da API Gemini</label>
+    <input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off"
+      style="width:100%;padding:10px 12px;border:1px solid var(--borda);border-radius:8px;background:var(--card);color:var(--texto);font-size:14px">
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn" onclick="saveGeminiKey()">Salvar chave</button>
+      <button class="btn" onclick="testGemini()" style="background:var(--azul)">Testar</button>
+      <button class="btn" onclick="clearGeminiKey()" style="background:var(--verm)">Remover</button>
+    </div>
+    <div id="aiStatus" style="font-size:13px;margin-top:8px"></div>
+    <div class="day-note" style="margin-top:10px">🔒 A chave fica só neste aparelho (localStorage) e é enviada direto do navegador ao Google. Recomendo criar uma chave com limite de uso em aistudio.google.com/apikey.</div>
+  </div>
+  <div class="card"><h3>🔊 Voz do guia</h3>
+    <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Voz (leitura em voz alta)</label>
+    <select id="voiceSel" onchange="saveVoice()"
+      style="width:100%;padding:10px 12px;border:1px solid var(--borda);border-radius:8px;background:var(--card);color:var(--texto);font-size:14px"></select>
+    <label style="font-size:12px;font-weight:600;display:block;margin:12px 0 4px">Velocidade: <span id="rateVal">1,0</span>×</label>
+    <input type="range" id="rateSel" min="0.7" max="1.4" step="0.1" value="1" oninput="saveRate()" style="width:100%">
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn" onclick="testVoice()">Ouvir amostra</button>
+    </div>
   </div>`;
+  fillVoiceSettings();
 }
 function renderIng(){
   document.getElementById('ingContent').innerHTML=`
@@ -702,11 +726,121 @@ function addMsg(text,who){
   if(who==='bot')div.dataset.raw=text;
   m.appendChild(div);m.scrollTop=m.scrollHeight;
 }
+/* ---- Memória curta da conversa (para a IA não repetir) ---- */
+const CHAT_HIST=[];
 function sendChat(){
   const inp=document.getElementById('chatInput');
   const q=inp.value.trim();if(!q)return;
   addMsg(q,'user');inp.value='';
-  setTimeout(()=>addMsg(localAI(q),'bot'),250);
+  const key=getGeminiKey();
+  if(key){
+    const thinking=addThinking();
+    askGemini(q,key).then(ans=>{
+      thinking.remove();
+      addMsg(ans,'bot');
+      CHAT_HIST.push({u:q,a:ans});if(CHAT_HIST.length>8)CHAT_HIST.shift();
+    }).catch(err=>{
+      thinking.remove();
+      // cai para o banco local, avisando
+      const local=localAI(q);
+      addMsg(local,'bot');
+      setAIStatus('⚠️ Não consegui falar com o Gemini ('+(err&&err.message?err.message:'erro')+'). Respondi pelo banco local. Confira a chave em Info → Configurações.','warn');
+    });
+  }else{
+    setTimeout(()=>{const a=localAI(q);addMsg(a,'bot');CHAT_HIST.push({u:q,a});if(CHAT_HIST.length>8)CHAT_HIST.shift();},200);
+  }
+}
+function addThinking(){
+  const m=document.getElementById('chatMsgs');
+  const div=document.createElement('div');
+  div.className='msg bot';div.textContent='Pensando…';div.style.opacity='.6';
+  m.appendChild(div);m.scrollTop=m.scrollHeight;return div;
+}
+
+/* ============ GEMINI (API própria do viajante) ============ */
+function getGeminiKey(){try{return localStorage.getItem('orl-gemini-key')||'';}catch(e){return '';}}
+function saveGeminiKey(){
+  const k=document.getElementById('geminiKey').value.trim();
+  if(!k){setAIStatus('Cole uma chave antes de salvar.','warn');return;}
+  try{localStorage.setItem('orl-gemini-key',k);}catch(e){}
+  setAIStatus('✅ Chave salva neste aparelho. O guia agora responde com o Gemini.','ok');
+}
+function clearGeminiKey(){
+  try{localStorage.removeItem('orl-gemini-key');}catch(e){}
+  const el=document.getElementById('geminiKey');if(el)el.value='';
+  setAIStatus('Chave removida. O guia volta a usar o banco local.','');
+}
+function setAIStatus(msg,kind){
+  const el=document.getElementById('aiStatus');if(!el)return;
+  el.textContent=msg;
+  el.style.color=kind==='ok'?'var(--verde)':kind==='warn'?'var(--laranja-btn)':'var(--muted)';
+}
+async function testGemini(){
+  const k=(document.getElementById('geminiKey').value.trim())||getGeminiKey();
+  if(!k){setAIStatus('Cole ou salve uma chave primeiro.','warn');return;}
+  setAIStatus('Testando a conexão com o Gemini…','');
+  try{
+    const r=await geminiCall(k,'Responda apenas: ok','Você é um teste de conexão. Responda somente "ok".');
+    setAIStatus(r&&r.toLowerCase().includes('ok')?'✅ Conexão com o Gemini funcionando.':'✅ Gemini respondeu: '+r.slice(0,40),'ok');
+  }catch(e){setAIStatus('❌ Falhou: '+(e.message||e),'warn');}
+}
+function buildSystemPrompt(){
+  // roteiro efetivo (respeita a ordem salva pelo drag-drop)
+  const roteiro=DAYS.map(d=>{
+    const linhas=d.items.map(it=>`- ${it.t}: ${it.n}${it.desc?' — '+it.desc:''}`).join('\n');
+    return `## Dia ${d.d} (${d.wd}) — ${d.park}${d.note?'\n('+d.note+')':''}\n${linhas}`;
+  }).join('\n\n');
+  const agora=new Date();
+  const dh=agora.toLocaleString('pt-BR',{dateStyle:'full',timeStyle:'short'});
+  return `Você é o guia turístico pessoal da viagem a Orlando (Flórida, EUA), de 18 a 28 de maio de 2027. Os viajantes são Luciano, Greice e o filho dela, Davi (15 anos, 1,80m — passa em todas as alturas, o grupo pode fazer qualquer atração radical). Eles se hospedam no Rosen Inn International (7600 International Drive), com carro alugado.
+
+Fale como um guia apaixonado por Orlando: naturalidade, como quem aponta algo e começa a contar a história sem que peçam. Não dê ficha técnica — conte por que a atração existe, o que a torna especial, o truque que só quem conhece sabe (melhor horário, onde a fila engana, o que comer ali). Traga o detalhe que faz diferença. Se for boato ou impressão, diga que é; se não souber, diga com tranquilidade. Nunca repita o que já disse na conversa. Termine sempre a resposta — curta e completa vale mais que longa e cortada. No máximo ~230 palavras.
+
+Responda em português do Brasil, em TEXTO CORRIDO para ser ouvido em voz alta: sem markdown, sem listas, sem asteriscos, sem emojis, sem títulos.
+
+Estratégia-chave da viagem: rope drop (chegar na abertura) em todos os parques; a decisão de comprar Lightning Lane (Disney) ou Express Pass (Universal) fica para o dia do evento, conforme o tamanho das filas — não recomende comprar antecipado. Estacionamento é carro alugado pago (Disney US$35/dia; Universal pago online antecipado US$32). Seguro Assist Card: nos EUA ligar ANTES de ir ao hospital (1-800-874-2223).
+
+Mudanças 2027 a considerar: a antiga DinoLand do Animal Kingdom virou Tropical Americas (Indiana Jones + Encanto); o Rock'n'Roller Coaster do Hollywood reabriu como "Starring The Muppets"; a Fast & Furious Hollywood Drift estreia em 2027 na Universal Studios; o Epic Universe (2025) é o parque mais novo.
+
+ROTEIRO PLANEJADO (sugira dentro dele, não contra ele):
+${roteiro}
+
+Data e hora agora: ${dh}.`;
+}
+async function askGemini(q,key){
+  const sys=buildSystemPrompt();
+  // inclui as últimas trocas para dar continuidade
+  const hist=CHAT_HIST.map(h=>`Viajante: ${h.u}\nGuia: ${h.a}`).join('\n\n');
+  const prompt=(hist?hist+'\n\n':'')+'Viajante: '+q;
+  return geminiCall(key,prompt,sys);
+}
+async function geminiCall(key,userText,systemText){
+  const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+encodeURIComponent(key);
+  const body={
+    systemInstruction:{parts:[{text:systemText}]},
+    contents:[{role:'user',parts:[{text:userText}]}],
+    generationConfig:{temperature:0.8,maxOutputTokens:1024}
+  };
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!res.ok){
+    let msg='HTTP '+res.status;
+    try{const j=await res.json();if(j.error&&j.error.message)msg=j.error.message;}catch(e){}
+    if(res.status===400||res.status===403)msg='chave inválida ou sem permissão';
+    if(res.status===429)msg='limite de uso atingido (429)';
+    throw new Error(msg);
+  }
+  const j=await res.json();
+  // prompt barrado por segurança antes de gerar
+  if(j.promptFeedback&&j.promptFeedback.blockReason)throw new Error('pergunta bloqueada pela política do Gemini ('+j.promptFeedback.blockReason+')');
+  const cand=j.candidates&&j.candidates[0];
+  if(!cand)throw new Error('o Gemini não retornou resposta');
+  if(cand.finishReason==='SAFETY'||cand.finishReason==='RECITATION')throw new Error('resposta bloqueada pela política do Gemini; tente reformular');
+  if(cand.finishReason==='MAX_TOKENS'&&!(cand.content&&cand.content.parts))throw new Error('resposta longa demais, tente perguntar algo mais específico');
+  // descarta partes de "thought" (raciocínio), concatena só o texto final
+  const parts=(cand.content&&cand.content.parts)||[];
+  const txt=parts.filter(p=>p.text&&!p.thought).map(p=>p.text).join(' ').trim();
+  if(!txt)throw new Error('o Gemini não retornou texto');
+  return txt;
 }
 
 /* ============ TTS (neural + fallback speechSynthesis) ============ */
@@ -722,21 +856,65 @@ function speak(text){
   // fallback garantido: speechSynthesis do sistema
   speakSystem(text,run);
 }
+function pickVoice(){
+  const vs=speechSynthesis.getVoices();
+  const saved=getVoiceURI();
+  if(saved){const v=vs.find(v=>v.voiceURI===saved);if(v)return v;}
+  const pt=vs.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('pt'));
+  // prefere pt-BR, depois qualquer pt
+  return pt.find(v=>/pt[-_]BR/i.test(v.lang))||pt[0]||null;
+}
 function speakSystem(text,run){
   if(!('speechSynthesis' in window)){ttsStop();return;}
   speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);
-  u.lang='pt-BR';u.rate=1;
-  const vs=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('pt'));
-  if(vs.length)u.voice=vs[0];
-  u.onend=()=>{if(run===TTS.run)ttsStop();};
-  speechSynthesis.speak(u);
+  const voice=pickVoice();
+  const rate=getRate();
+  // divide em pedaços de ~180 caracteres por frase, p/ o Chrome não descartar falas longas
+  const chunks=(text.match(/[^.!?]+[.!?]*\s*/g)||[text]).reduce((acc,s)=>{
+    if(!acc.length||acc[acc.length-1].length+s.length>180)acc.push(s);
+    else acc[acc.length-1]+=s;
+    return acc;
+  },[]);
+  let i=0;
+  (function next(){
+    if(run!==TTS.run)return;
+    if(i>=chunks.length){ttsStop();return;}
+    const u=new SpeechSynthesisUtterance(chunks[i++]);
+    u.lang='pt-BR';u.rate=rate;if(voice)u.voice=voice;
+    u.onend=next;
+    u.onerror=()=>{if(run===TTS.run)ttsStop();};
+    speechSynthesis.speak(u);
+  })();
 }
 function ttsStop(){
   TTS.run++;
   if('speechSynthesis' in window)speechSynthesis.cancel();
   document.getElementById('ttsBar').classList.remove('show');
 }
+/* ---- Configuração de voz ---- */
+function getVoiceURI(){try{return localStorage.getItem('orl-voice')||'';}catch(e){return '';}}
+function saveVoice(){const s=document.getElementById('voiceSel');if(!s)return;try{localStorage.setItem('orl-voice',s.value);}catch(e){}}
+function getRate(){try{const r=parseFloat(localStorage.getItem('orl-rate'));return(r>=0.7&&r<=1.4)?r:1;}catch(e){return 1;}}
+function saveRate(){const r=document.getElementById('rateSel');if(!r)return;try{localStorage.setItem('orl-rate',r.value);}catch(e){}
+  const lbl=document.getElementById('rateVal');if(lbl)lbl.textContent=parseFloat(r.value).toFixed(1).replace('.',',');}
+function fillVoiceSettings(){
+  const sel=document.getElementById('voiceSel');if(!sel)return;
+  function load(){
+    const vs=(window.speechSynthesis?speechSynthesis.getVoices():[]).filter(v=>v.lang&&v.lang.toLowerCase().startsWith('pt'));
+    if(!vs.length){sel.innerHTML='<option>Nenhuma voz em português encontrada neste aparelho</option>';sel.disabled=true;return;}
+    const saved=getVoiceURI();
+    sel.disabled=false;
+    sel.innerHTML=vs.map(v=>`<option value="${esc(v.voiceURI)}"${v.voiceURI===saved?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('');
+  }
+  load();
+  if(window.speechSynthesis&&speechSynthesis.getVoices().length===0)speechSynthesis.onvoiceschanged=load;
+  // sincroniza a velocidade salva
+  const r=document.getElementById('rateSel');if(r){r.value=getRate();const lbl=document.getElementById('rateVal');if(lbl)lbl.textContent=getRate().toFixed(1).replace('.',',');}
+  // mostra a chave salva (mascarada) e o status
+  const kEl=document.getElementById('geminiKey');if(kEl&&getGeminiKey())kEl.placeholder='•••• chave salva neste aparelho ••••';
+  if(getGeminiKey())setAIStatus('✅ Chave Gemini ativa. O guia responde com a IA do Google.','ok');
+}
+function testVoice(){speak('Oi! Sou o guia da sua viagem a Orlando. É assim que eu vou te contar as histórias dos parques pelo caminho.');}
 
 /* ============ DRAG-AND-DROP (long-press) ============ */
 let _dragIdx=null,_holdTimer=null,_curDayIdx=0;
@@ -805,7 +983,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=3').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=4').catch(()=>{}));
 }
 
 /* ============ INIT ============ */
