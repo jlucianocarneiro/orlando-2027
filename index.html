@@ -145,6 +145,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
 .chat-input #micBtn{background:var(--azul)}
 .chat-input #micBtn.rec{background:var(--verm);animation:micPulse 1s infinite}
 @keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(179,25,66,.5)}50%{box-shadow:0 0 0 7px rgba(179,25,66,0)}}
+.autoread-btn{background:var(--card);border:1px solid var(--borda);color:var(--muted);border-radius:16px;
+  padding:5px 12px;font-size:12px;cursor:pointer;margin-bottom:10px}
+.autoread-btn.on{border-color:var(--laranja-btn);color:var(--laranja-btn);font-weight:600}
 .chat-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chat-chips button{background:var(--card);border:1px solid var(--azul);color:var(--azul);border-radius:16px;
   padding:5px 11px;font-size:12px;cursor:pointer}
@@ -186,7 +189,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v11</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v12</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -215,6 +218,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <section class="sec" id="sec-chat">
   <div class="sec-title">&#129302; Guia IA</div>
   <div class="sec-sub">Pergunte sobre atrações, filas, parques e dicas · configure a IA e a voz em Info &rarr; Configurações</div>
+  <button id="autoReadBtn" class="autoread-btn" onclick="toggleAutoRead()">🔊 Ler respostas: ligado</button>
   <div class="chat-chips" id="chatChips"></div>
   <div class="chat-wrap">
     <div class="chat-msgs" id="chatMsgs"></div>
@@ -777,19 +781,30 @@ function sendChat(){
     const thinking=addThinking();
     askGemini(q,key).then(ans=>{
       thinking.remove();
-      addMsg(ans,'bot');
+      botReply(ans);
       CHAT_HIST.push({u:q,a:ans});if(CHAT_HIST.length>8)CHAT_HIST.shift();
     }).catch(err=>{
       thinking.remove();
       // cai para o banco local, avisando
       const local=localAI(q);
-      addMsg(local,'bot');
+      botReply(local);
       setAIStatus('⚠️ Não consegui falar com o Gemini ('+(err&&err.message?err.message:'erro')+'). Respondi pelo banco local. Confira a chave em Info → Configurações.','warn');
     });
   }else{
-    setTimeout(()=>{const a=localAI(q);addMsg(a,'bot');CHAT_HIST.push({u:q,a});if(CHAT_HIST.length>8)CHAT_HIST.shift();},200);
+    setTimeout(()=>{const a=localAI(q);botReply(a);CHAT_HIST.push({u:q,a});if(CHAT_HIST.length>8)CHAT_HIST.shift();},200);
   }
 }
+// exibe a resposta do guia e, se a autoleitura estiver ligada, lê em voz alta
+function botReply(text){
+  addMsg(text,'bot');
+  if(getAutoRead())speak(text);
+}
+function getAutoRead(){try{return localStorage.getItem('orl-autoread')!=='0';}catch(e){return true;}}
+function setAutoRead(on){try{localStorage.setItem('orl-autoread',on?'1':'0');}catch(e){}
+  if(!on)ttsStop();
+  const b=document.getElementById('autoReadBtn');
+  if(b){b.textContent=on?'🔊 Ler respostas: ligado':'🔇 Ler respostas: desligado';b.classList.toggle('on',on);}}
+function toggleAutoRead(){setAutoRead(!getAutoRead());}
 function addThinking(){
   const m=document.getElementById('chatMsgs');
   const div=document.createElement('div');
@@ -1096,7 +1111,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=11').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=12').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
@@ -1117,6 +1132,7 @@ async function forceUpdate(btn){
 /* ============ INIT ============ */
 applyOrder();
 renderDayTabs();renderInfo();renderIng();renderChk();renderDicas();renderChatChips();
+setAutoRead(getAutoRead()); // reflete o estado salvo no botão de autoleitura
 addMsg("Olá! Sou o guia da viagem a Orlando 2027. Pergunte sobre os parques, filas, estacionamento, clima ou qualquer dica. 👋",'bot');
 // carregar Leaflet sob demanda
 (function(){
