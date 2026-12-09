@@ -183,7 +183,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v9</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v10</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -895,20 +895,41 @@ async function speakGemini(text,run){
   const b64=part&&part.inlineData&&part.inlineData.data;
   if(!b64)throw new Error('sem áudio');
   if(run!==TTS.run)return;
-  await playPCM(b64,run);
+  await playPCM(b64,run,part.inlineData.mimeType);
 }
-// o Gemini devolve PCM 16-bit, 24kHz, mono (base64) — toca via Web Audio
-async function playPCM(b64,run){
+// o Gemini devolve PCM 16-bit, 24kHz, mono (base64; às vezes com cabeçalho WAV) — toca via Web Audio
+async function playPCM(b64,run,mime){
   const bin=atob(b64);
-  const bytes=new Uint8Array(bin.length);
+  let bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-  const pcm=new Int16Array(bytes.buffer);
-  const sr=24000;
+  let sr=24000;
+  // taxa real vinda do mimeType (ex.: audio/L16;rate=24000), se houver
+  if(mime){const m=/rate=(\d+)/.exec(mime);if(m)sr=parseInt(m[1],10);}
+  // se vier com cabeçalho WAV (RIFF....WAVE), pular até o chunk "data" e ler a taxa de lá
+  if(bytes.length>44 && bytes[0]===0x52&&bytes[1]===0x49&&bytes[2]===0x46&&bytes[3]===0x46){
+    const dv=new DataView(bytes.buffer);
+    sr=dv.getUint32(24,true)||sr;
+    // procura o chunk "data"
+    let off=12;
+    while(off+8<=bytes.length){
+      const id=String.fromCharCode(bytes[off],bytes[off+1],bytes[off+2],bytes[off+3]);
+      const sz=dv.getUint32(off+4,true);
+      if(id==='data'){bytes=bytes.subarray(off+8,off+8+sz);break;}
+      off+=8+sz;
+    }
+  }
+  // garante comprimento par (amostras de 16 bits) e alinhamento do buffer
+  let len=bytes.length-(bytes.length%2);
+  const pcm=new Int16Array(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+len));
+  if(!pcm.length){ttsStop();return;}
   const ctx=TTS.audioCtx||(TTS.audioCtx=new (window.AudioContext||window.webkitAudioContext)());
   if(ctx.state==='suspended')await ctx.resume();
   const buf=ctx.createBuffer(1,pcm.length,sr);
   const ch=buf.getChannelData(0);
   for(let i=0;i<pcm.length;i++)ch[i]=pcm[i]/32768;
+  // fade-in/out curtos (~5ms) para evitar estalo/chiado nas bordas
+  const fade=Math.min(Math.floor(sr*0.005),(pcm.length>>1)||0);
+  for(let i=0;i<fade;i++){const g=i/fade;ch[i]*=g;ch[pcm.length-1-i]*=g;}
   const src=ctx.createBufferSource();
   src.buffer=buf;src.playbackRate.value=getRate();
   src.connect(ctx.destination);
@@ -918,10 +939,8 @@ async function playPCM(b64,run){
 }
 function pickVoice(){
   const vs=speechSynthesis.getVoices();
-  const saved=getVoiceURI();
-  if(saved){const v=vs.find(v=>v.voiceURI===saved);if(v)return v;}
   const pt=vs.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('pt'));
-  // prefere pt-BR, depois qualquer pt
+  // prefere pt-BR, depois qualquer pt (voz do sistema, usada só no fallback sem chave)
   return pt.find(v=>/pt[-_]BR/i.test(v.lang))||pt[0]||null;
 }
 function speakSystem(text,run){
@@ -1041,7 +1060,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=9').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=10').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
