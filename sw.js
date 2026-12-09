@@ -1,5 +1,5 @@
 /* Service Worker — Guia Orlando 2027 */
-const CACHE = 'orl2027-v7';
+const CACHE = 'orl2027-v8';
 const ASSETS = [
   './',
   './index.html',

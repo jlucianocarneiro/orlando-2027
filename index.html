@@ -183,7 +183,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v7</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v8</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -620,10 +620,11 @@ function renderInfo(){
     <div id="aiStatus" style="font-size:13px;margin-top:8px"></div>
     <div class="day-note" style="margin-top:10px">🔒 A chave fica só neste aparelho (localStorage) e é enviada direto do navegador ao Google. Recomendo criar uma chave com limite de uso em aistudio.google.com/apikey.</div>
   </div>
-  <div class="card"><h3>🔊 Voz do guia</h3>
-    <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Voz (leitura em voz alta)</label>
+  <div class="card"><h3>🔊 Voz do guia (Gemini)</h3>
+    <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Voz neural</label>
     <select id="voiceSel" onchange="saveVoice()"
       style="width:100%;padding:10px 12px;border:1px solid var(--borda);border-radius:8px;background:var(--card);color:var(--texto);font-size:14px"></select>
+    <p id="voiceHint" style="font-size:12px;color:var(--muted);margin:6px 0 0"></p>
     <label style="font-size:12px;font-weight:600;display:block;margin:12px 0 4px">Velocidade: <span id="rateVal">1,0</span>×</label>
     <input type="range" id="rateSel" min="0.7" max="1.4" step="0.1" value="1" oninput="saveRate()" style="width:100%">
     <div style="display:flex;gap:8px;margin-top:10px">
@@ -851,14 +852,71 @@ async function geminiCall(key,userText,systemText){
 const TTS={run:0,worker:null,ctx:null,voiceId:'faber',neural:false,msgId:0,wait:{}};
 const inSandbox=location.hostname.includes('claude') || location.protocol==='blob:';
 const canNeural=!inSandbox && 'caches' in window && typeof Worker!=='undefined' && typeof WebAssembly==='object';
+/* 30 vozes nativas do Gemini TTS (com descritor em pt) */
+const GEMINI_VOICES=[
+  ['Zephyr','clara e animada'],['Puck','animada'],['Charon','informativa'],['Kore','firme'],
+  ['Fenrir','empolgada'],['Leda','jovem'],['Orus','firme'],['Aoede','leve'],
+  ['Callirrhoe','tranquila'],['Autonoe','clara'],['Enceladus','sussurrada'],['Iapetus','nítida'],
+  ['Umbriel','tranquila'],['Algieba','suave'],['Despina','suave'],['Erinome','nítida'],
+  ['Algenib','grave'],['Rasalgethi','informativa'],['Laomedeia','animada'],['Achernar','macia'],
+  ['Alnilam','firme'],['Schedar','equilibrada'],['Gacrux','madura'],['Pulcherrima','expressiva'],
+  ['Achird','amigável'],['Zubenelgenubi','descontraída'],['Vindemiatrix','gentil'],['Sadachbia','vivaz'],
+  ['Sadaltager','instrutiva'],['Sulafat','calorosa']
+];
+function getGeminiVoice(){try{return localStorage.getItem('orl-gvoice')||'Charon';}catch(e){return 'Charon';}}
 function speak(text){
   if(!text)return;
   ttsStop();
   const run=++TTS.run;
   document.getElementById('ttsBar').classList.add('show');
   document.getElementById('ttsTxt').textContent=text.slice(0,60)+(text.length>60?'…':'');
-  // fallback garantido: speechSynthesis do sistema
-  speakSystem(text,run);
+  // com chave Gemini, usa as vozes novas do Gemini; senão, voz do sistema
+  if(getGeminiKey()){
+    speakGemini(text,run).catch(err=>{
+      if(run!==TTS.run)return;
+      document.getElementById('ttsTxt').textContent='Voz do sistema (Gemini indisponível)';
+      speakSystem(text,run);
+    });
+  }else{
+    speakSystem(text,run);
+  }
+}
+async function speakGemini(text,run){
+  const key=getGeminiKey();
+  const voice=getGeminiVoice();
+  const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key='+encodeURIComponent(key);
+  const body={
+    contents:[{parts:[{text:text}]}],
+    generationConfig:{responseModalities:['AUDIO'],
+      speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}
+  };
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!res.ok)throw new Error('TTS HTTP '+res.status);
+  const j=await res.json();
+  const part=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0];
+  const b64=part&&part.inlineData&&part.inlineData.data;
+  if(!b64)throw new Error('sem áudio');
+  if(run!==TTS.run)return;
+  await playPCM(b64,run);
+}
+// o Gemini devolve PCM 16-bit, 24kHz, mono (base64) — toca via Web Audio
+async function playPCM(b64,run){
+  const bin=atob(b64);
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  const pcm=new Int16Array(bytes.buffer);
+  const sr=24000;
+  const ctx=TTS.audioCtx||(TTS.audioCtx=new (window.AudioContext||window.webkitAudioContext)());
+  if(ctx.state==='suspended')await ctx.resume();
+  const buf=ctx.createBuffer(1,pcm.length,sr);
+  const ch=buf.getChannelData(0);
+  for(let i=0;i<pcm.length;i++)ch[i]=pcm[i]/32768;
+  const src=ctx.createBufferSource();
+  src.buffer=buf;src.playbackRate.value=getRate();
+  src.connect(ctx.destination);
+  TTS.src=src;
+  src.onended=()=>{if(run===TTS.run)ttsStop();};
+  src.start();
 }
 function pickVoice(){
   const vs=speechSynthesis.getVoices();
@@ -893,25 +951,23 @@ function speakSystem(text,run){
 function ttsStop(){
   TTS.run++;
   if('speechSynthesis' in window)speechSynthesis.cancel();
+  if(TTS.src){try{TTS.src.onended=null;TTS.src.stop();}catch(e){}TTS.src=null;}
   document.getElementById('ttsBar').classList.remove('show');
 }
 /* ---- Configuração de voz ---- */
-function getVoiceURI(){try{return localStorage.getItem('orl-voice')||'';}catch(e){return '';}}
-function saveVoice(){const s=document.getElementById('voiceSel');if(!s)return;try{localStorage.setItem('orl-voice',s.value);}catch(e){}}
+function saveVoice(){const s=document.getElementById('voiceSel');if(!s)return;try{localStorage.setItem('orl-gvoice',s.value);}catch(e){}}
 function getRate(){try{const r=parseFloat(localStorage.getItem('orl-rate'));return(r>=0.7&&r<=1.4)?r:1;}catch(e){return 1;}}
 function saveRate(){const r=document.getElementById('rateSel');if(!r)return;try{localStorage.setItem('orl-rate',r.value);}catch(e){}
   const lbl=document.getElementById('rateVal');if(lbl)lbl.textContent=parseFloat(r.value).toFixed(1).replace('.',',');}
 function fillVoiceSettings(){
   const sel=document.getElementById('voiceSel');if(!sel)return;
-  function load(){
-    const vs=(window.speechSynthesis?speechSynthesis.getVoices():[]).filter(v=>v.lang&&v.lang.toLowerCase().startsWith('pt'));
-    if(!vs.length){sel.innerHTML='<option>Nenhuma voz em português encontrada neste aparelho</option>';sel.disabled=true;return;}
-    const saved=getVoiceURI();
-    sel.disabled=false;
-    sel.innerHTML=vs.map(v=>`<option value="${esc(v.voiceURI)}"${v.voiceURI===saved?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('');
-  }
-  load();
-  if(window.speechSynthesis&&speechSynthesis.getVoices().length===0)speechSynthesis.onvoiceschanged=load;
+  const saved=getGeminiVoice();
+  const hint=document.getElementById('voiceHint');
+  sel.disabled=false;
+  sel.innerHTML=GEMINI_VOICES.map(([n,desc])=>`<option value="${n}"${n===saved?' selected':''}>${n} — ${desc}</option>`).join('');
+  if(hint)hint.textContent=getGeminiKey()
+    ? 'Vozes neurais do Gemini (precisam da chave acima). A leitura consome cota da sua chave.'
+    : 'Sem chave Gemini, a leitura usa a voz do sistema. Cole a chave acima para liberar estas vozes neurais.';
   // sincroniza a velocidade salva
   const r=document.getElementById('rateSel');if(r){r.value=getRate();const lbl=document.getElementById('rateVal');if(lbl)lbl.textContent=getRate().toFixed(1).replace('.',',');}
   // mostra a chave salva (mascarada) e o status
@@ -987,7 +1043,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=7').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=8').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
