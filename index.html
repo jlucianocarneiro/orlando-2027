@@ -183,7 +183,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v8</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v9</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -852,16 +852,14 @@ async function geminiCall(key,userText,systemText){
 const TTS={run:0,worker:null,ctx:null,voiceId:'faber',neural:false,msgId:0,wait:{}};
 const inSandbox=location.hostname.includes('claude') || location.protocol==='blob:';
 const canNeural=!inSandbox && 'caches' in window && typeof Worker!=='undefined' && typeof WebAssembly==='object';
-/* 30 vozes nativas do Gemini TTS (com descritor em pt) */
+/* 6 vozes neurais do Gemini TTS mais usadas (3 masculinas + 3 femininas) */
 const GEMINI_VOICES=[
-  ['Zephyr','clara e animada'],['Puck','animada'],['Charon','informativa'],['Kore','firme'],
-  ['Fenrir','empolgada'],['Leda','jovem'],['Orus','firme'],['Aoede','leve'],
-  ['Callirrhoe','tranquila'],['Autonoe','clara'],['Enceladus','sussurrada'],['Iapetus','nítida'],
-  ['Umbriel','tranquila'],['Algieba','suave'],['Despina','suave'],['Erinome','nítida'],
-  ['Algenib','grave'],['Rasalgethi','informativa'],['Laomedeia','animada'],['Achernar','macia'],
-  ['Alnilam','firme'],['Schedar','equilibrada'],['Gacrux','madura'],['Pulcherrima','expressiva'],
-  ['Achird','amigável'],['Zubenelgenubi','descontraída'],['Vindemiatrix','gentil'],['Sadachbia','vivaz'],
-  ['Sadaltager','instrutiva'],['Sulafat','calorosa']
+  ['Charon','masculina · informativa'],
+  ['Puck','masculina · animada'],
+  ['Fenrir','masculina · empolgada'],
+  ['Kore','feminina · firme'],
+  ['Aoede','feminina · leve'],
+  ['Leda','feminina · jovem']
 ];
 function getGeminiVoice(){try{return localStorage.getItem('orl-gvoice')||'Charon';}catch(e){return 'Charon';}}
 function speak(text){
@@ -1043,7 +1041,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=8').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=9').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
