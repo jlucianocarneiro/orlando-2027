@@ -137,6 +137,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
 .msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--borda);border-bottom-left-radius:4px}
 .msg .speak{position:absolute;bottom:-8px;right:6px;background:var(--laranja-btn);color:#fff;border:none;
   width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center}
+.msg-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.msg-acts button{background:transparent;border:1px solid var(--borda);color:var(--muted);border-radius:12px;
+  padding:3px 9px;font-size:11px;cursor:pointer}
+.msg-acts button:hover{border-color:var(--azul);color:var(--azul)}
+.msg-acts button:disabled{opacity:.6;cursor:default}
 .chat-input{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--borda);margin-top:8px}
 .chat-input input{flex:1;padding:11px 14px;border:1px solid var(--borda);border-radius:22px;
   font-size:14px;background:var(--card);color:var(--texto)}
@@ -189,7 +194,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v12</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v13</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -766,8 +771,17 @@ function addMsg(text,who){
   const m=document.getElementById('chatMsgs');
   const div=document.createElement('div');
   div.className='msg '+who;
-  div.innerHTML=esc(text)+(who==='bot'?`<button class="speak" onclick='speak(this.parentNode.dataset.raw)' aria-label="Ouvir">&#128266;</button>`:'');
-  if(who==='bot')div.dataset.raw=text;
+  if(who==='bot'){
+    div.dataset.raw=text;
+    div.innerHTML=esc(text)
+      +`<button class="speak" onclick='speak(this.parentNode.dataset.raw)' aria-label="Ouvir">&#128266;</button>`
+      +`<div class="msg-acts">`
+      +`<button onclick='shareReply(this.closest(".msg").dataset.raw,this)'>↗️ WhatsApp</button>`
+      +`<button onclick='downloadAudio(this.closest(".msg").dataset.raw,this)'>⬇️ Áudio</button>`
+      +`</div>`;
+  }else{
+    div.textContent=text;
+  }
   m.appendChild(div);m.scrollTop=m.scrollHeight;
 }
 /* ---- Memória curta da conversa (para a IA não repetir) ---- */
@@ -805,6 +819,42 @@ function setAutoRead(on){try{localStorage.setItem('orl-autoread',on?'1':'0');}ca
   const b=document.getElementById('autoReadBtn');
   if(b){b.textContent=on?'🔊 Ler respostas: ligado':'🔇 Ler respostas: desligado';b.classList.toggle('on',on);}}
 function toggleAutoRead(){setAutoRead(!getAutoRead());}
+
+/* ---- Baixar áudio da resposta e compartilhar no WhatsApp ---- */
+function wavName(){return 'guia-orlando-'+Date.now()+'.wav';}
+async function downloadAudio(text,btn){
+  if(!getGeminiKey()){addMsg("Para baixar o áudio, configure a chave Gemini em Info → Configurações (as vozes neurais geram o arquivo).",'bot');return;}
+  const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='⏳ Gerando…';}
+  try{
+    const blob=await audioWavFromText(text);
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=wavName();
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }catch(e){addMsg("Não consegui gerar o áudio ("+(e.message||e)+"). Verifique a chave e a conexão.",'bot');}
+  finally{if(btn){btn.disabled=false;btn.textContent=old;}}
+}
+async function shareReply(text,btn){
+  // 1) tenta compartilhar o ÁUDIO pela folha nativa (Android lista o WhatsApp e anexa o arquivo)
+  if(getGeminiKey() && navigator.canShare){
+    const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='⏳ Gerando…';}
+    try{
+      const blob=await audioWavFromText(text);
+      const file=new File([blob],wavName(),{type:'audio/wav'});
+      if(navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],text:text});
+        if(btn){btn.disabled=false;btn.textContent=old;}
+        return;
+      }
+    }catch(e){/* cai para texto */}
+    if(btn){btn.disabled=false;btn.textContent=old;}
+  }
+  // 2) fallback: compartilha o TEXTO (Web Share nativo ou link wa.me)
+  if(navigator.share){
+    try{await navigator.share({text:text});return;}catch(e){}
+  }
+  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+}
 function addThinking(){
   const m=document.getElementById('chatMsgs');
   const div=document.createElement('div');
@@ -930,7 +980,8 @@ function speak(text){
     speakSystem(text,run);
   }
 }
-async function speakGemini(text,run){
+// chama o TTS do Gemini e devolve {b64, mime} do áudio
+async function geminiTTSBytes(text){
   const key=getGeminiKey();
   const voice=getGeminiVoice();
   const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent';
@@ -945,22 +996,24 @@ async function speakGemini(text,run){
   const part=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0];
   const b64=part&&part.inlineData&&part.inlineData.data;
   if(!b64)throw new Error('sem áudio');
-  if(run!==TTS.run)return;
-  await playPCM(b64,run,part.inlineData.mimeType);
+  return {b64,mime:part.inlineData.mimeType};
 }
-// o Gemini devolve PCM 16-bit, 24kHz, mono (base64; às vezes com cabeçalho WAV) — toca via Web Audio
-async function playPCM(b64,run,mime){
+async function speakGemini(text,run){
+  const {b64,mime}=await geminiTTSBytes(text);
+  if(run!==TTS.run)return;
+  await playPCM(b64,run,mime);
+}
+// o Gemini devolve PCM 16-bit mono (base64; às vezes com cabeçalho WAV) — extrai {pcm, sr}
+function decodePCM(b64,mime){
   const bin=atob(b64);
   let bytes=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   let sr=24000;
-  // taxa real vinda do mimeType (ex.: audio/L16;rate=24000), se houver
   if(mime){const m=/rate=(\d+)/.exec(mime);if(m)sr=parseInt(m[1],10);}
-  // se vier com cabeçalho WAV (RIFF....WAVE), pular até o chunk "data" e ler a taxa de lá
+  // cabeçalho WAV (RIFF....WAVE): pular até o chunk "data" e ler a taxa de lá
   if(bytes.length>44 && bytes[0]===0x52&&bytes[1]===0x49&&bytes[2]===0x46&&bytes[3]===0x46){
     const dv=new DataView(bytes.buffer);
     sr=dv.getUint32(24,true)||sr;
-    // procura o chunk "data"
     let off=12;
     while(off+8<=bytes.length){
       const id=String.fromCharCode(bytes[off],bytes[off+1],bytes[off+2],bytes[off+3]);
@@ -969,9 +1022,12 @@ async function playPCM(b64,run,mime){
       off+=8+sz;
     }
   }
-  // garante comprimento par (amostras de 16 bits) e alinhamento do buffer
-  let len=bytes.length-(bytes.length%2);
+  const len=bytes.length-(bytes.length%2);
   const pcm=new Int16Array(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+len));
+  return {pcm,sr};
+}
+async function playPCM(b64,run,mime){
+  const {pcm,sr}=decodePCM(b64,mime);
   if(!pcm.length){ttsStop();return;}
   const ctx=TTS.audioCtx||(TTS.audioCtx=new (window.AudioContext||window.webkitAudioContext)());
   if(ctx.state==='suspended')await ctx.resume();
@@ -987,6 +1043,23 @@ async function playPCM(b64,run,mime){
   TTS.src=src;
   src.onended=()=>{if(run===TTS.run)ttsStop();};
   src.start();
+}
+// empacota PCM 16-bit mono num Blob WAV (formato que o WhatsApp reconhece)
+function pcmToWavBlob(pcm,sr){
+  const n=pcm.length;const buf=new ArrayBuffer(44+n*2);const dv=new DataView(buf);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');
+  dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);
+  w(36,'data');dv.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)dv.setInt16(44+i*2,pcm[i],true);
+  return new Blob([buf],{type:'audio/wav'});
+}
+// gera o WAV da resposta (reusa o TTS do Gemini)
+async function audioWavFromText(text){
+  const {b64,mime}=await geminiTTSBytes(text);
+  const {pcm,sr}=decodePCM(b64,mime);
+  return pcmToWavBlob(pcm,sr);
 }
 function pickVoice(){
   const vs=speechSynthesis.getVoices();
@@ -1111,7 +1184,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=12').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=13').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
