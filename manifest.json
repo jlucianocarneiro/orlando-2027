@@ -1,0 +1,14 @@
+{
+  "name": "Orlando 2027 · Guia de Viagem",
+  "short_name": "Orlando 2027",
+  "description": "Guia interativo da viagem a Orlando — 18 a 28 de maio de 2027",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0A3161",
+  "theme_color": "#0A3161",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

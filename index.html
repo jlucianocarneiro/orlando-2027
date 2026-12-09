@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<meta name="theme-color" content="#0A3161">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Orlando 2027 · Guia de Viagem</title>
+<style>
+:root{
+  --azul:#0A3161; --azul2:#06182f; --verm:#B31942; --laranja:#F47C20; --laranja-btn:#B8530C;
+  --creme:#F7F5EF; --branco:#ffffff; --texto:#1a2433; --muted:#5a6a7d;
+  --borda:#e2e0d8; --verde:#2E8B57; --card:#ffffff; --bg:#f4f6f9;
+}
+[data-theme="dark"]{
+  --azul:#2E5C9A; --azul2:#0a1420; --verm:#d4546e; --laranja:#ff9340; --laranja-btn:#b0500e;
+  --creme:#1a2230; --branco:#141b26; --texto:#e4e9f0; --muted:#8a97a8;
+  --borda:#2a3444; --card:#1a2230; --bg:#0d1420;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--texto);line-height:1.5;-webkit-font-smoothing:antialiased}
+.app{max-width:900px;margin:0 auto;background:var(--bg);min-height:100vh}
+
+/* HEADER */
+.hdr{position:relative;width:100%;aspect-ratio:680/300;overflow:hidden}
+.hdr svg{display:block;width:100%;height:100%}
+
+/* TOPBAR */
+.topbar{position:sticky;top:0;z-index:50;background:var(--azul);color:#fff;
+  display:flex;align-items:center;justify-content:space-between;padding:10px 16px;
+  box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.topbar .menu-btn{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;padding:4px 8px}
+.topbar .ttl{font-size:16px;font-weight:600;letter-spacing:.5px}
+.topbar .theme-btn{background:none;border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px}
+
+/* DRAWER */
+.drawer{position:fixed;top:0;left:0;height:100%;width:260px;background:var(--azul);
+  color:#fff;transform:translateX(-100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+  z-index:100;box-shadow:2px 0 16px rgba(0,0,0,.3);overflow-y:auto}
+.drawer.open{transform:translateX(0)}
+.drawer h2{padding:20px 20px 12px;font-size:18px;border-bottom:1px solid rgba(255,255,255,.15)}
+.drawer button{display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;
+  color:#fff;padding:14px 20px;font-size:15px;text-align:left;cursor:pointer;border-left:3px solid transparent}
+.drawer button:hover,.drawer button.active{background:rgba(255,255,255,.1);border-left-color:var(--laranja)}
+.drawer button .ic{font-size:18px;width:24px;text-align:center}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;opacity:0;
+  pointer-events:none;transition:opacity .3s}
+.overlay.show{opacity:1;pointer-events:auto}
+
+/* SECTIONS */
+.sec{display:none;padding:16px}
+.sec.active{display:block}
+.sec-title{font-size:20px;font-weight:700;color:var(--azul);margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.sec-sub{font-size:13px;color:var(--muted);margin-bottom:16px}
+
+/* DIAS - abas */
+.day-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.day-tab{flex:0 0 auto;background:var(--card);border:1px solid var(--borda);border-radius:10px;
+  padding:8px 12px;cursor:pointer;text-align:center;min-width:64px;transition:all .2s}
+.day-tab.active{background:var(--azul);color:#fff;border-color:var(--azul)}
+.day-tab .dnum{font-size:17px;font-weight:700;display:block}
+.day-tab .dwd{font-size:11px;opacity:.8}
+
+/* DIA header */
+.day-head{background:var(--azul);color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.day-head .dh-park{font-size:18px;font-weight:700}
+.day-head .dh-date{font-size:13px;opacity:.85;margin-top:2px}
+.day-head .dh-badge{display:inline-block;margin-top:8px;font-size:12px;padding:3px 10px;border-radius:20px;
+  background:rgba(255,255,255,.18)}
+.day-note{background:#fff7ed;border:1px solid #fed7aa;border-left:3px solid var(--laranja);
+  border-radius:0 8px 8px 0;padding:10px 12px;font-size:13px;color:#8a3d0a;margin-bottom:14px}
+[data-theme="dark"] .day-note{background:#2a1f12;color:#f4b183;border-color:#4a3520}
+
+/* TIMELINE items */
+.tl-item{display:flex;gap:12px;margin-bottom:4px}
+.tl-time{flex:0 0 52px;text-align:right;font-size:13px;font-weight:600;color:var(--laranja);
+  padding-top:14px}
+.tl-body{flex:1;position:relative;padding-left:20px;padding-bottom:16px;border-left:2px solid var(--borda)}
+.tl-body::before{content:"";position:absolute;left:-7px;top:16px;width:12px;height:12px;
+  border-radius:50%;background:var(--laranja);border:2px solid var(--bg)}
+.tl-card{background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:10px 12px}
+.tl-card.confirmed{border-left:4px solid var(--verm)}
+.tl-card .tc-name{font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px}
+.tl-card .tc-desc{font-size:13px;color:var(--muted);margin-top:3px}
+.tl-card .tc-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)}
+.tl-card .tc-meta span{display:inline-flex;align-items:center;gap:3px}
+
+/* CARDS genéricos */
+.card{background:var(--card);border:1px solid var(--borda);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h3{font-size:15px;color:var(--azul);margin-bottom:8px}
+.info-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--borda);font-size:14px}
+.info-row:last-child{border-bottom:none}
+.info-row .lbl{color:var(--muted)}
+.info-row .val{font-weight:600;text-align:right}
+
+/* MAPA */
+#map{height:420px;border-radius:12px;border:1px solid var(--borda);margin-bottom:12px}
+.map-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}
+.map-legend span{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;background:var(--card);
+  border:1px solid var(--borda);border-radius:20px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+/* CHECKLIST */
+.chk-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--borda)}
+.chk-item input{width:18px;height:18px;accent-color:var(--laranja)}
+.chk-item label{font-size:14px;flex:1;cursor:pointer}
+.chk-item.done label{text-decoration:line-through;color:var(--muted)}
+
+/* botões */
+.btn{background:var(--laranja-btn);color:#fff;border:none;border-radius:8px;padding:10px 16px;
+  font-size:14px;font-weight:600;cursor:pointer}
+.btn-sec{background:var(--card);color:var(--azul);border:1px solid var(--azul)}
+
+/* CHAT IA */
+.chat-wrap{display:flex;flex-direction:column;height:calc(100vh - 200px);min-height:400px}
+.chat-msgs{flex:1;overflow-y:auto;padding:4px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.5;position:relative}
+.msg.user{align-self:flex-end;background:var(--azul);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--card);border:1px solid var(--borda);border-bottom-left-radius:4px}
+.msg .speak{position:absolute;bottom:-8px;right:6px;background:var(--laranja-btn);color:#fff;border:none;
+  width:26px;height:26px;border-radius:50%;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center}
+.chat-input{display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--borda);margin-top:8px}
+.chat-input input{flex:1;padding:11px 14px;border:1px solid var(--borda);border-radius:22px;
+  font-size:14px;background:var(--card);color:var(--texto)}
+.chat-input button{background:var(--laranja-btn);color:#fff;border:none;border-radius:50%;width:44px;height:44px;
+  font-size:18px;cursor:pointer;flex:0 0 auto}
+.chat-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chat-chips button{background:var(--card);border:1px solid var(--azul);color:var(--azul);border-radius:16px;
+  padding:5px 11px;font-size:12px;cursor:pointer}
+
+/* TTS bar */
+.tts-bar{position:sticky;bottom:0;background:var(--azul);color:#fff;display:none;align-items:center;gap:10px;
+  padding:10px 14px;border-radius:12px;margin-top:10px;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.tts-bar.show{display:flex}
+.tts-bar button{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:14px}
+.tts-bar .tts-txt{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* drag */
+.tl-item.dragging{opacity:.5}
+.tl-item.drag-over .tl-card{border:2px dashed var(--laranja)}
+.drag-handle{cursor:grab;color:var(--muted);font-size:16px;padding:0 4px;touch-action:none}
+
+/* install banner */
+.inst-banner{display:none;background:var(--laranja-btn);color:#fff;padding:12px 16px;text-align:center;font-size:14px;align-items:center;gap:10px;justify-content:center}
+.inst-banner.show{display:flex}
+.inst-banner button{background:#fff;color:var(--laranja);border:none;border-radius:8px;padding:6px 14px;font-weight:600;cursor:pointer}
+.inst-banner .x{background:none;color:#fff;font-size:18px;padding:0 6px}
+
+footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER ILUSTRADO -->
+<div class="hdr" id="hdr"></div>
+
+<!-- INSTALL BANNER -->
+<div class="inst-banner" id="instBanner">
+  <span>&#128241; Instale o guia no seu celular</span>
+  <button onclick="doInstall()">Instalar</button>
+  <button class="x" onclick="document.getElementById('instBanner').classList.remove('show')" aria-label="Fechar">&times;</button>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
+  <span class="ttl">ORLANDO 2027</span>
+  <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
+</div>
+
+<!-- DRAWER -->
+<div class="overlay" id="overlay" onclick="closeDrawer()"></div>
+<nav class="drawer" id="drawer">
+  <h2>Orlando 2027</h2>
+  <button class="active" onclick="nav('roteiro',this)"><span class="ic">&#128197;</span>Roteiro</button>
+  <button onclick="nav('chat',this)"><span class="ic">&#129302;</span>Guia IA</button>
+  <button onclick="nav('mapa',this)"><span class="ic">&#128506;</span>Mapa</button>
+  <button onclick="nav('info',this)"><span class="ic">&#8505;</span>Info &amp; Voos</button>
+  <button onclick="nav('ingressos',this)"><span class="ic">&#127903;</span>Ingressos</button>
+  <button onclick="nav('checklist',this)"><span class="ic">&#9745;</span>Checklist</button>
+  <button onclick="nav('dicas',this)"><span class="ic">&#128161;</span>Dicas</button>
+</nav>
+
+<!-- SEÇÃO ROTEIRO -->
+<section class="sec active" id="sec-roteiro">
+  <div class="sec-title">&#128197; Roteiro</div>
+  <div class="sec-sub">11 dias · 18 a 28 de maio de 2027</div>
+  <div class="day-tabs" id="dayTabs"></div>
+  <div id="dayContent"></div>
+</section>
+
+<!-- SEÇÃO CHAT IA -->
+<section class="sec" id="sec-chat">
+  <div class="sec-title">&#129302; Guia IA</div>
+  <div class="sec-sub">Pergunte sobre atrações, filas, parques e dicas</div>
+  <div class="chat-chips" id="chatChips"></div>
+  <div class="chat-wrap">
+    <div class="chat-msgs" id="chatMsgs"></div>
+    <div class="chat-input">
+      <input type="text" id="chatInput" placeholder="Pergunte algo sobre a viagem..." onkeydown="if(event.key==='Enter')sendChat()">
+      <button onclick="sendChat()" aria-label="Enviar">&#10148;</button>
+    </div>
+  </div>
+  <div class="tts-bar" id="ttsBar">
+    <span class="tts-txt" id="ttsTxt">Lendo...</span>
+    <button onclick="ttsStop()" aria-label="Parar">&#9632;</button>
+  </div>
+</section>
+
+<!-- SEÇÃO MAPA -->
+<section class="sec" id="sec-mapa">
+  <div class="sec-title">&#128506; Mapa</div>
+  <div class="sec-sub">Parques, hotel e pontos de interesse</div>
+  <div id="map"></div>
+  <div class="map-legend" id="mapLegend"></div>
+</section>
+
+<!-- SEÇÃO INFO -->
+<section class="sec" id="sec-info">
+  <div class="sec-title">&#8505; Info &amp; Voos</div>
+  <div class="sec-sub">Dados da viagem</div>
+  <div id="infoContent"></div>
+</section>
+
+<!-- SEÇÃO INGRESSOS -->
+<section class="sec" id="sec-ingressos">
+  <div class="sec-title">&#127903; Ingressos</div>
+  <div class="sec-sub">Parques e validades</div>
+  <div id="ingContent"></div>
+</section>
+
+<!-- SEÇÃO CHECKLIST -->
+<section class="sec" id="sec-checklist">
+  <div class="sec-title">&#9745; Checklist de mala</div>
+  <div class="sec-sub">Marque o que já separou</div>
+  <div id="chkContent"></div>
+</section>
+
+<!-- SEÇÃO DICAS -->
+<section class="sec" id="sec-dicas">
+  <div class="sec-title">&#128161; Dicas</div>
+  <div class="sec-sub">Estratégias e informações úteis</div>
+  <div id="dicasContent"></div>
+</section>
+
+<footer>
+  Orlando 2027 &middot; Guia de viagem &middot; Luciano, Greice &amp; Davi<br>
+  Orange County, Florida &middot; Feito com carinho
+</footer>
+</div>
+
+<script>
+/* ============ HEADER SVG ============ */
+document.getElementById('hdr').innerHTML = `
+<svg viewBox="0 0 680 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Orlando 2027">
+<defs><clipPath id="h3"><rect x="0" y="0" width="680" height="300"/></clipPath></defs>
+<g clip-path="url(#h3)">
+<rect width="680" height="300" fill="#0A3161"/>
+<rect y="0" width="680" height="21" fill="#B31942"/>
+<rect y="42" width="680" height="21" fill="#B31942"/>
+<rect y="84" width="680" height="21" fill="#B31942"/>
+<rect x="0" y="0" width="250" height="126" fill="#0A3161"/>
+<g fill="#fff">
+<circle cx="34" cy="20" r="3"/><circle cx="74" cy="20" r="3"/><circle cx="114" cy="20" r="3"/><circle cx="154" cy="20" r="3"/><circle cx="194" cy="20" r="3"/>
+<circle cx="54" cy="40" r="3"/><circle cx="94" cy="40" r="3"/><circle cx="134" cy="40" r="3"/><circle cx="174" cy="40" r="3"/><circle cx="214" cy="40" r="3"/>
+<circle cx="34" cy="60" r="3"/><circle cx="74" cy="60" r="3"/><circle cx="114" cy="60" r="3"/><circle cx="154" cy="60" r="3"/><circle cx="194" cy="60" r="3"/>
+<circle cx="54" cy="80" r="3"/><circle cx="94" cy="80" r="3"/><circle cx="134" cy="80" r="3"/><circle cx="174" cy="80" r="3"/><circle cx="214" cy="80" r="3"/>
+<circle cx="34" cy="100" r="3"/><circle cx="74" cy="100" r="3"/><circle cx="114" cy="100" r="3"/><circle cx="154" cy="100" r="3"/><circle cx="194" cy="100" r="3"/>
+</g>
+<g fill="#06234a">
+<rect x="430" y="150" width="34" height="150"/><rect x="472" y="120" width="40" height="180"/>
+<rect x="520" y="165" width="30" height="135"/><rect x="558" y="140" width="38" height="160"/><rect x="604" y="170" width="30" height="130"/>
+</g>
+<g opacity="0.9">
+<circle cx="150" cy="150" r="38" fill="#0A3161" opacity="0.4" stroke="#F47C20" stroke-width="2"/>
+<line x1="112" y1="150" x2="188" y2="150" stroke="#F47C20" stroke-width="1" opacity="0.7"/>
+<line x1="150" y1="112" x2="150" y2="188" stroke="#F47C20" stroke-width="1" opacity="0.7"/>
+<ellipse cx="150" cy="150" rx="38" ry="15" fill="none" stroke="#F47C20" stroke-width="1" opacity="0.7"/>
+<ellipse cx="150" cy="150" rx="15" ry="38" fill="none" stroke="#F47C20" stroke-width="1" opacity="0.7"/>
+</g>
+<g opacity="0.92">
+<circle cx="610" cy="195" r="34" fill="none" stroke="#B31942" stroke-width="2"/>
+<circle cx="610" cy="195" r="5" fill="#F47C20"/>
+<g stroke="#B31942" stroke-width="1.5">
+<line x1="610" y1="195" x2="610" y2="161"/><line x1="610" y1="195" x2="634" y2="171"/><line x1="610" y1="195" x2="644" y2="195"/><line x1="610" y1="195" x2="634" y2="219"/><line x1="610" y1="195" x2="610" y2="229"/><line x1="610" y1="195" x2="586" y2="219"/><line x1="610" y1="195" x2="576" y2="195"/><line x1="610" y1="195" x2="586" y2="171"/>
+</g></g>
+<g fill="#F7F5EF">
+<rect x="290" y="170" width="18" height="130"/><rect x="326" y="170" width="18" height="130"/><rect x="308" y="140" width="18" height="160"/>
+<path d="M290 170 L299 150 L308 170 Z"/><path d="M326 170 L335 150 L344 170 Z"/><path d="M308 140 L317 110 L326 140 Z"/>
+<rect x="316" y="90" width="2" height="22"/><path d="M318 92 L334 98 L318 104 Z" fill="#B31942"/>
+</g>
+<g stroke="#F47C20" stroke-width="3" fill="none" opacity="0.85">
+<path d="M378 300 Q388 212 416 220 Q444 228 434 264 Q428 288 452 300"/></g>
+<circle cx="416" cy="220" r="4" fill="#F47C20"/>
+<g><rect x="636" y="238" width="6" height="62" fill="#14361f"/><path d="M639 238 Q615 228 605 240 Q625 236 639 246 Q620 244 612 256 Q632 248 639 258 Q624 260 620 273 Q636 258 642 264 Q648 258 664 273 Q660 258 645 258 Q652 248 672 256 Q664 244 645 246 Q659 236 679 240 Q669 228 645 238 Z" fill="#2E8B57"/></g>
+<g><rect x="30" y="242" width="6" height="58" fill="#14361f"/><path d="M33 242 Q11 232 3 244 Q21 240 33 250 Q16 248 9 260 Q27 252 33 262 Q20 264 16 277 Q31 264 36 270 Q42 264 56 277 Q52 264 39 262 Q46 252 62 260 Q56 248 39 250 Q51 240 66 244 Q58 232 36 242 Z" fill="#2E8B57"/></g>
+<g fill="#2E8B57" opacity="0.95">
+<path d="M70 288 Q120 272 185 280 L260 282 L252 272 L262 280 L256 270 L268 280 L300 283 Q305 290 300 294 L72 296 Q66 292 70 288 Z"/>
+<path d="M258 272 L250 263 L256 263 L252 256 L262 265 L258 258 L268 268 Z"/>
+<circle cx="268" cy="282" r="2.5" fill="#F7F5EF"/><circle cx="268" cy="282" r="1" fill="#06234a"/>
+</g>
+<rect x="150" y="124" width="380" height="58" rx="10" fill="#06182f" opacity="0.92"/>
+<rect x="150" y="124" width="380" height="58" rx="10" fill="none" stroke="#F47C20" stroke-width="1.5"/>
+<text x="340" y="156" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-size="30" font-weight="700" letter-spacing="3">ORLANDO 2027</text>
+<text x="340" y="174" text-anchor="middle" fill="#F4B183" font-family="system-ui,sans-serif" font-size="12" letter-spacing="1">18 a 28 de maio &#183; Orange County, Florida</text>
+</g></svg>`;
+
+/* ============ DRAWER / NAV ============ */
+function openDrawer(){document.getElementById('drawer').classList.add('open');document.getElementById('overlay').classList.add('show');}
+function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('overlay').classList.remove('show');}
+function nav(name,btn){
+  document.querySelectorAll('.sec').forEach(s=>s.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  document.querySelectorAll('.drawer button').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  closeDrawer();
+  if(name==='mapa'&&window._map){setTimeout(()=>window._map.invalidateSize(),200);}
+  window.scrollTo(0,0);
+}
+function toggleTheme(){
+  const h=document.documentElement;
+  const cur=h.getAttribute('data-theme')==='dark'?'':'dark';
+  h.setAttribute('data-theme',cur);
+  try{localStorage.setItem('orl-theme',cur);}catch(e){}
+}
+try{if(localStorage.getItem('orl-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}
+</script>
+
+<!-- dados do roteiro e render em arquivo separado inline -->
+<script>
+/* ============ DADOS DO ROTEIRO ORLANDO 2027 ============ */
+const DAYS=[
+ {d:"18",wd:"Ter",park:"Chegada em Orlando",badge:"Chegada",note:"Voo LA8126 chega 16h40. Retirar carro (pedir voucher Prime Parking Universal na Avis/Budget), check-in e descanso.",items:[
+   {t:"16:40",n:"Chegada ao MCO",desc:"Voo LATAM LA8126 (GRU → MCO)",c:"voo"},
+   {t:"17:30",n:"Retirada do carro alugado",desc:"Avis/Budget — pedir voucher de upgrade Prime Parking Universal",c:"transporte"},
+   {t:"18:30",n:"Check-in Rosen Inn International",desc:"7600 International Drive",c:"hotel"},
+   {t:"19:30",n:"Jantar + mercado",desc:"Jantar leve na I-Drive e compras no Walmart/Publix (água, snacks)",c:"refeicao"},
+   {t:"21:00",n:"Descanso",desc:"Preparar para o 1º dia de parque",c:"livre"},
+ ]},
+ {d:"19",wd:"Qua",park:"Magic Kingdom",badge:"🔴 Show noturno · Disney",note:"Parque mais concorrido. Rope drop (chegar na abertura) é essencial. Decisão sobre Lightning Lane fica para o dia, conforme as filas.",items:[
+   {t:"07:15",n:"Café + saída do hotel",desc:"Carro até o Transportation Center (TTC)",c:"transporte"},
+   {t:"08:00",n:"Estacionamento + monorail/ferry",desc:"US$ 35/dia · monorail ou ferry até o parque",c:"transporte"},
+   {t:"08:45",n:"Rope drop — entrada",desc:"Chegar na abertura dá vantagem enorme",c:"atracao",conf:true},
+   {t:"09:00",n:"Seven Dwarfs Mine Train",desc:"O mais concorrido — fazer 1º",c:"atracao"},
+   {t:"09:40",n:"Peter Pan's Flight",desc:"Fila sobe rápido",c:"atracao"},
+   {t:"10:10",n:"TRON Lightcycle Run",desc:"Montanha-russa de moto (virtual queue)",c:"atracao"},
+   {t:"10:50",n:"Space Mountain",desc:"Clássico no escuro",c:"atracao"},
+   {t:"11:30",n:"Big Thunder Mountain",desc:"Montanha-russa do velho oeste",c:"atracao"},
+   {t:"12:15",n:"Almoço — Columbia Harbour House",desc:"Quick service, Liberty Square",c:"refeicao"},
+   {t:"13:30",n:"Pirates of the Caribbean",desc:"Dark ride clássico",c:"atracao"},
+   {t:"14:10",n:"Jungle Cruise",desc:"Passeio de barco bem-humorado",c:"atracao"},
+   {t:"14:50",n:"Haunted Mansion",desc:"999 fantasmas",c:"atracao"},
+   {t:"15:30",n:"Tiana's Bayou Adventure",desc:"Nova (ex-Splash Mountain) · virtual queue",c:"atracao"},
+   {t:"16:30",n:"Fantasyland livre",desc:"'it's a small world', carrossel, lanche",c:"livre"},
+   {t:"18:00",n:"Jantar — Pecos Bill",desc:"Adventureland (ou sair)",c:"refeicao"},
+   {t:"20:30",n:"Fogos 'Happily Ever After'",desc:"Pegar lugar ~20h",c:"show",conf:true},
+   {t:"21:30",n:"Saída",desc:"Carro evita surge pós-fogos",c:"transporte"},
+ ]},
+ {d:"20",wd:"Qui",park:"Animal Kingdom",badge:"🟢 Leve · Disney",note:"Fecha cedo (~19h), sem fogos. Avatar Flight of Passage é o #1 — fazer logo na abertura.",items:[
+   {t:"07:00",n:"Café + saída",desc:"Carro até Animal Kingdom (drop-off direto)",c:"transporte"},
+   {t:"08:00",n:"Rope drop",desc:"Estacionamento US$ 35/dia",c:"atracao",conf:true},
+   {t:"08:15",n:"Avatar Flight of Passage",desc:"O melhor da Disney — fazer 1º",c:"atracao"},
+   {t:"09:15",n:"Na'vi River Journey",desc:"Passeio de barco em Pandora",c:"atracao"},
+   {t:"09:50",n:"Expedition Everest",desc:"Montanha-russa com Yeti",c:"atracao"},
+   {t:"10:30",n:"Kilimanjaro Safaris",desc:"Safári real — melhor de manhã p/ ver animais",c:"atracao"},
+   {t:"11:30",n:"Kali River Rapids",desc:"Boia nas corredeiras (molha!)",c:"atracao"},
+   {t:"12:15",n:"Almoço — Satu'li Canteen",desc:"Pandora — um dos melhores quick service",c:"refeicao"},
+   {t:"13:30",n:"Festival of the Lion King",desc:"Show imperdível",c:"show"},
+   {t:"14:30",n:"Trilhas de animais",desc:"Maharajah Jungle Trek / Gorilla Falls",c:"natureza"},
+   {t:"15:30",n:"Tropical Americas",desc:"Nova área 2027 (Indiana Jones/Encanto), se aberta",c:"atracao"},
+   {t:"17:00",n:"Saída → descanso/piscina",desc:"Hotel",c:"livre"},
+   {t:"19:00",n:"Jantar fora",desc:"I-Drive",c:"refeicao"},
+ ]},
+ {d:"21",wd:"Sex",park:"Hollywood Studios",badge:"🟠 Médio · Disney",note:"Posto em dia útil por ser muito concorrido (Star Wars). Slinky Dog e Rise of the Resistance enchem rápido.",items:[
+   {t:"07:15",n:"Café + saída",desc:"Carro até Hollywood Studios",c:"transporte"},
+   {t:"08:15",n:"Rope drop",desc:"Estacionamento US$ 35/dia",c:"atracao",conf:true},
+   {t:"08:30",n:"Slinky Dog Dash",desc:"Toy Story Land — enche muito rápido",c:"atracao"},
+   {t:"09:15",n:"Rise of the Resistance",desc:"O melhor ride da Disney (Single Pass ou cedo)",c:"atracao"},
+   {t:"10:15",n:"Millennium Falcon: Smugglers Run",desc:"Pilote a Falcon",c:"atracao"},
+   {t:"11:00",n:"Mickey & Minnie's Runaway Railway",desc:"Dark ride divertido",c:"atracao"},
+   {t:"11:40",n:"Tower of Terror",desc:"Queda livre assombrada",c:"atracao"},
+   {t:"12:20",n:"Rock'n'Roller Coaster (Muppets)",desc:"Reaberta 2027",c:"atracao"},
+   {t:"13:00",n:"Almoço — Docking Bay 7",desc:"Galaxy's Edge",c:"refeicao"},
+   {t:"14:15",n:"Toy Story Mania!",desc:"Jogo de tiro em 4D",c:"atracao"},
+   {t:"14:55",n:"Alien Swirling Saucers",desc:"Giro divertido",c:"atracao"},
+   {t:"15:30",n:"Star Tours",desc:"Simulador Star Wars",c:"atracao"},
+   {t:"16:15",n:"Galaxy's Edge livre",desc:"Construir sabre/droide (opcional pago)",c:"livre"},
+   {t:"18:00",n:"Jantar — Sci-Fi Dine-In",desc:"Ou sair",c:"refeicao"},
+   {t:"20:00",n:"Show noturno (Fantasmic!)",desc:"Espetáculo de encerramento",c:"show",conf:true},
+   {t:"21:00",n:"Saída",desc:"Carro",c:"transporte"},
+ ]},
+ {d:"22",wd:"Sáb",park:"EPCOT",badge:"🟠 Médio · Disney",note:"Mais caminhada e gastronomia (World Showcase, 11 países). Aguenta bem fim de semana por ser espaçado.",items:[
+   {t:"08:00",n:"Café + saída",desc:"Carro até EPCOT",c:"transporte"},
+   {t:"09:00",n:"Rope drop",desc:"Estacionamento US$ 35/dia",c:"atracao",conf:true},
+   {t:"09:15",n:"Guardians: Cosmic Rewind",desc:"Melhor coaster do EPCOT (virtual queue)",c:"atracao"},
+   {t:"10:15",n:"Test Track",desc:"65 mph, mais rápido do WDW (reaberto)",c:"atracao"},
+   {t:"11:00",n:"Soarin' Around the World",desc:"Voo panorâmico",c:"atracao"},
+   {t:"11:40",n:"Remy's Ratatouille Adventure",desc:"Dark ride 4D",c:"atracao"},
+   {t:"12:30",n:"Almoço — World Showcase",desc:"Marrocos / Japão / México",c:"refeicao"},
+   {t:"14:00",n:"Frozen Ever After",desc:"Noruega",c:"atracao"},
+   {t:"14:40",n:"Spaceship Earth",desc:"A esfera geodésica",c:"atracao"},
+   {t:"15:20",n:"Living with the Land",desc:"Passeio tranquilo",c:"atracao"},
+   {t:"16:00",n:"Volta ao mundo — World Showcase",desc:"11 países, comidas e bebidas",c:"livre"},
+   {t:"18:30",n:"Jantar — pavilhões",desc:"Via Napoli / Teppan Edo / La Hacienda",c:"refeicao"},
+   {t:"21:00",n:"Show noturno 'Luminous'",desc:"Fogos na lagoa",c:"show",conf:true},
+   {t:"21:45",n:"Saída",desc:"Carro",c:"transporte"},
+ ]},
+ {d:"23",wd:"Dom",park:"Livre — Compras",badge:"🛍 Dia livre",note:"Domingo e feriado chegando lotam os parques. Dia ideal para outlets e compras.",items:[
+   {t:"09:00",n:"Café tranquilo",desc:"Sem pressa",c:"livre"},
+   {t:"10:00",n:"Vineland Premium Outlets",desc:"Outlet premium, estacionamento grátis",c:"compras"},
+   {t:"13:00",n:"Almoço no outlet",desc:"Food court",c:"refeicao"},
+   {t:"14:30",n:"International Premium Outlets",desc:"I-Drive, perto do hotel",c:"compras"},
+   {t:"17:00",n:"Walmart/Target",desc:"Compras de volume",c:"compras"},
+   {t:"19:30",n:"Jantar — I-Drive",desc:"Sugar Factory / Yard House",c:"refeicao"},
+ ]},
+ {d:"24",wd:"Seg",park:"Livre — Descanso",badge:"😎 Dia livre",note:"Memorial Day — feriado nacional, o dia mais lotado do período. Melhor descansar ou passear fora dos parques.",items:[
+   {t:"manhã",n:"Piscina / descanso",desc:"Hotel",c:"livre"},
+   {t:"12:00",n:"Almoço",desc:"I-Drive",c:"refeicao"},
+   {t:"14:00",n:"ICON Park ou Disney Springs",desc:"Roda-gigante The Wheel (I-Drive) ou compras+jantar em Disney Springs (grátis)",c:"atracao"},
+   {t:"19:00",n:"Jantar",desc:"Disney Springs ou I-Drive",c:"refeicao"},
+ ]},
+ {d:"25",wd:"Ter",park:"Epic Universe",badge:"🔴 Show noturno · Universal",note:"Parque novo (2025). Estacionamento online antecipado (US$ 32). Battle at the Ministry tem fila de 4h+ — avaliar Express no dia.",items:[
+   {t:"07:30",n:"Café + saída",desc:"Parque novo — chegar cedo",c:"transporte"},
+   {t:"08:30",n:"Estacionamento + entrada",desc:"Pré-pago online US$ 32",c:"transporte",conf:true},
+   {t:"09:00",n:"Harry Potter: Battle at the Ministry",desc:"O mais concorrido — fazer 1º",c:"atracao"},
+   {t:"10:00",n:"Stardust Racers",desc:"Coaster duplo (Celestial Park)",c:"atracao"},
+   {t:"10:45",n:"Monsters Unchained: Frankenstein",desc:"Dark Universe",c:"atracao"},
+   {t:"11:30",n:"Mine-Cart Madness / Mario Kart",desc:"Super Nintendo World",c:"atracao"},
+   {t:"12:30",n:"Almoço — Toadstool Cafe",desc:"Super Nintendo World",c:"refeicao"},
+   {t:"14:00",n:"Hiccup's Wing Gliders",desc:"How to Train Your Dragon — Isle of Berk",c:"atracao"},
+   {t:"14:45",n:"Curse of the Werewolf",desc:"Dark Universe",c:"atracao"},
+   {t:"15:30",n:"Celestial Park",desc:"Constellation Carousel / Astronomica",c:"atracao"},
+   {t:"16:30",n:"Áreas família",desc:"Yoshi's Adventure e exploração",c:"livre"},
+   {t:"18:30",n:"Jantar no parque",desc:"Celestial Park",c:"refeicao"},
+   {t:"20:00",n:"Show noturno Celestial Park",desc:"Espetáculo de encerramento",c:"show",conf:true},
+   {t:"21:00",n:"Saída",desc:"Carro",c:"transporte"},
+ ]},
+ {d:"26",wd:"Qua",park:"Islands of Adventure",badge:"🟢 Leve · Universal",note:"Melhor parque Universal para adultos/adolescentes. Hagrid é o #1 (fila de ~97min) — rope drop.",items:[
+   {t:"07:30",n:"Café + saída",desc:"Carro até Universal",c:"transporte"},
+   {t:"08:30",n:"Rope drop",desc:"Estacionamento online US$ 32",c:"atracao",conf:true},
+   {t:"08:45",n:"Hagrid's Motorbike Adventure",desc:"O #1 — fila de 97min, fazer 1º",c:"atracao"},
+   {t:"10:00",n:"Jurassic World VelociCoaster",desc:"Melhor coaster da Universal",c:"atracao"},
+   {t:"10:45",n:"Harry Potter: Forbidden Journey",desc:"Hogwarts castle",c:"atracao"},
+   {t:"11:30",n:"The Incredible Hulk Coaster",desc:"Montanha-russa clássica",c:"atracao"},
+   {t:"12:15",n:"Almoço — Three Broomsticks",desc:"Hogsmeade",c:"refeicao"},
+   {t:"13:30",n:"Hogwarts Express → Diagon Alley",desc:"Se for USF no mesmo dia (Park-to-Park)",c:"atracao"},
+   {t:"14:00",n:"Skull Island: Reign of Kong",desc:"Dark ride",c:"atracao"},
+   {t:"14:40",n:"Jurassic Park River Adventure",desc:"Boia com dinossauros",c:"atracao"},
+   {t:"15:20",n:"Spider-Man",desc:"Dark ride 4D",c:"atracao"},
+   {t:"16:00",n:"Seuss Landing / família",desc:"Área temática Dr. Seuss",c:"livre"},
+   {t:"18:00",n:"Jantar CityWalk",desc:"Variedade de restaurantes",c:"refeicao"},
+   {t:"19:30",n:"Saída",desc:"Carro",c:"transporte"},
+ ]},
+ {d:"27",wd:"Qui",park:"Universal Studios",badge:"🟠 Médio · Universal",note:"Diagon Alley é o ponto alto. Fast & Furious Hollywood Drift é a nova montanha-russa (2027).",items:[
+   {t:"07:45",n:"Café + saída",desc:"Carro até Universal",c:"transporte"},
+   {t:"08:45",n:"Rope drop",desc:"Estacionamento online US$ 32",c:"atracao",conf:true},
+   {t:"09:00",n:"Harry Potter: Escape from Gringotts",desc:"Diagon Alley — o melhor",c:"atracao"},
+   {t:"10:00",n:"Fast & Furious: Hollywood Drift",desc:"Nova montanha-russa 2027",c:"atracao"},
+   {t:"10:45",n:"Revenge of the Mummy",desc:"Coaster no escuro",c:"atracao"},
+   {t:"11:30",n:"Men in Black: Alien Attack",desc:"Jogo de tiro",c:"atracao"},
+   {t:"12:15",n:"Almoço — Leaky Cauldron",desc:"Diagon Alley — butterbeer!",c:"refeicao"},
+   {t:"13:30",n:"Despicable Me Minion Mayhem",desc:"Simulador dos Minions",c:"atracao"},
+   {t:"14:10",n:"Transformers: The Ride 3D",desc:"Dark ride 3D",c:"atracao"},
+   {t:"14:50",n:"E.T. Adventure",desc:"Clássico nostálgico",c:"atracao"},
+   {t:"15:30",n:"The Simpsons Ride",desc:"Simulador",c:"atracao"},
+   {t:"16:30",n:"Diagon Alley livre",desc:"Ollivanders, lojas, butterbeer",c:"livre"},
+   {t:"18:00",n:"Jantar CityWalk",desc:"Último jantar de parque",c:"refeicao"},
+   {t:"20:45",n:"Saída",desc:"Carro",c:"transporte"},
+ ]},
+ {d:"28",wd:"Sex",park:"Saída de Orlando",badge:"✈️ Volta",note:"Check-out até 11h. Voo LA4407 sai 15h40 (MCO → BOG → GRU → BSB). Chegada em Brasília dia 29.",items:[
+   {t:"08:00",n:"Café + check-out",desc:"Até 11h",c:"hotel"},
+   {t:"09:00",n:"Últimas compras",desc:"Souvenirs de última hora",c:"compras"},
+   {t:"11:00",n:"Devolução do carro",desc:"No MCO",c:"transporte"},
+   {t:"12:00",n:"Aeroporto — check-in",desc:"Chegar com antecedência (voo internacional)",c:"voo"},
+   {t:"15:40",n:"Voo LA4407",desc:"MCO → BOG → GRU → BSB (chega 29/mai 09:55)",c:"voo",conf:true},
+ ]},
+];
+
+const PLACES=[
+ {n:"Magic Kingdom",c:"parque",lat:28.4177,lng:-81.5812,d:"Castelo, Space Mountain, TRON, 7 Dwarfs"},
+ {n:"EPCOT",c:"parque",lat:28.3747,lng:-81.5494,d:"Esfera, World Showcase, Guardians Cosmic Rewind"},
+ {n:"Hollywood Studios",c:"parque",lat:28.3575,lng:-81.5601,d:"Star Wars, Tower of Terror, Toy Story"},
+ {n:"Animal Kingdom",c:"parque",lat:28.3553,lng:-81.5901,d:"Pandora/Avatar, safári, Everest"},
+ {n:"Epic Universe",c:"parque",lat:28.4057,lng:-81.4631,d:"Super Nintendo, HP Ministry, Dark Universe"},
+ {n:"Islands of Adventure",c:"parque",lat:28.4717,lng:-81.4713,d:"Hagrid, VelociCoaster, Hulk"},
+ {n:"Universal Studios",c:"parque",lat:28.4754,lng:-81.4681,d:"Diagon Alley, Gringotts, Minions"},
+ {n:"Rosen Inn International",c:"hotel",lat:28.4310,lng:-81.4690,d:"Hospedagem — 7600 I-Drive"},
+ {n:"Vineland Premium Outlets",c:"compras",lat:28.3870,lng:-81.4910,d:"Outlet, estacionamento grátis"},
+ {n:"International Premium Outlets",c:"compras",lat:28.4255,lng:-81.4720,d:"Outlet na I-Drive"},
+ {n:"Disney Springs",c:"compras",lat:28.3700,lng:-81.5190,d:"Compras e restaurantes, estacionamento grátis"},
+ {n:"ICON Park",c:"atracao",lat:28.4430,lng:-81.4690,d:"Roda-gigante The Wheel"},
+ {n:"Aeroporto MCO",c:"aeroporto",lat:28.4312,lng:-81.3081,d:"Orlando International Airport"},
+];
+
+const CAT_COLOR={parque:"#0A3161",hotel:"#F47C20",compras:"#B31942",atracao:"#2E8B57",aeroporto:"#5a6a7d"};
+
+const CHECKLIST=[
+ "Passaporte (validade 6+ meses)","Visto americano / ESTA","Cartão de crédito internacional",
+ "Dólares em espécie","Seguro-viagem Assist Card (voucher)","Comprovantes de hotel e voos impressos",
+ "Chip internacional / eSIM","Protetor solar FPS 50+","Boné / chapéu","Óculos de sol",
+ "Tênis confortável (muito caminhar)","Capa de chuva / poncho","Roupa leve (calor da Flórida em maio)",
+ "Casaco leve (ar-condicionado forte)","Mochila/pochete","Garrafa de água reutilizável",
+ "Carregador portátil (power bank)","Adaptador de tomada (EUA)","Remédios pessoais","Óculos reserva",
+ "Pochete antifurto","Sacolas extras para compras","Mala vazia extra (para trazer compras)",
+];
+
+const DICAS=[
+ {t:"Rope drop é a melhor arma",d:"Chegar na abertura do parque (rope drop) economiza horas de fila. As atrações top têm fila curta na 1ª hora. A decisão de comprar Lightning Lane (Disney) ou Express (Universal) fica para o dia, conforme o tamanho das filas."},
+ {t:"Estacionamento",d:"Disney: US$ 35/dia (paga 1x, vale nos 4 parques no mesmo dia). Universal: pague online antecipado (US$ 32 vs 35 no portão). Dica: aluguel Avis/Budget no MCO dá upgrade grátis para Prime Parking na Universal."},
+ {t:"Surge pós-fogos",d:"Depois dos shows noturnos (Magic Kingdom, EPCOT, Epic Universe), todos saem juntos. Com carro próprio você evita o surge de Uber/Lyft que dispara para US$ 85-110."},
+ {t:"Clima de maio",d:"Calor e umidade altos (28-33°C), com pancadas de chuva à tarde. Leve poncho, protetor solar e hidrate-se. Ar-condicionado interno é forte — leve casaco leve."},
+ {t:"Emergência nos EUA",d:"Seguro Assist Card: ligar ANTES de ir ao hospital — toll-free 1-800-874-2223 ou WhatsApp +1 305 565 4317. Emergências gerais: 911."},
+ {t:"Memorial Day (24/mai)",d:"Feriado nacional americano — o dia mais lotado do período. Reservado como dia livre (descanso/compras), evitando os parques."},
+ {t:"App dos parques",d:"Baixe My Disney Experience (Disney) e Universal Orlando Resort (Universal) antes da viagem. Mostram filas em tempo real, mapa e permitem comprar Lightning Lane/Express na hora."},
+ {t:"Butterbeer",d:"Experimente a butterbeer (cerveja amanteigada) nas áreas de Harry Potter — Hogsmeade (Islands), Diagon Alley (Studios) e Ministry (Epic). Versão gelada, frozen ou quente."},
+];
+
+/* ============ RENDER ============ */
+function catIcon(c){
+  const m={voo:"✈️",transporte:"🚗",hotel:"🏨",refeicao:"🍽",atracao:"🎢",show:"🎆",livre:"😎",compras:"🛍",natureza:"🌿"};
+  return m[c]||"📍";
+}
+function renderDayTabs(){
+  const tabs=document.getElementById('dayTabs');
+  tabs.innerHTML=DAYS.map((d,i)=>
+    `<div class="day-tab${i===0?' active':''}" onclick="showDay(${i},this)">
+      <span class="dnum">${d.d}</span><span class="dwd">${d.wd}</span></div>`).join('');
+  showDay(0);
+}
+function showDay(i,el){
+  _curDayIdx=i;
+  if(el){document.querySelectorAll('.day-tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');}
+  const d=DAYS[i];
+  const items=d.items.map(it=>
+    `<div class="tl-item">
+      <div class="tl-time">${it.t}</div>
+      <div class="tl-body"><div class="tl-card${it.conf?' confirmed':''}">
+        <div class="tc-name"><span class="drag-handle" aria-label="Reordenar">&#9776;</span>${catIcon(it.c)} ${esc(it.n)}</div>
+        ${it.desc?`<div class="tc-desc">${esc(it.desc)}</div>`:''}
+      </div></div>
+    </div>`).join('');
+  document.getElementById('dayContent').innerHTML=
+    `<div class="day-head">
+      <div class="dh-park">${esc(d.park)}</div>
+      <div class="dh-date">${d.wd}, ${d.d} de maio de 2027</div>
+      <span class="dh-badge">${d.badge}</span>
+    </div>
+    ${d.note?`<div class="day-note">💡 ${esc(d.note)}</div>`:''}
+    ${items}`;
+  if(typeof enableDrag==='function')enableDrag();
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function renderInfo(){
+  document.getElementById('infoContent').innerHTML=`
+  <div class="card"><h3>✈️ Voos (LATAM · reserva LA9570644QXEA)</h3>
+    <div class="info-row"><span class="lbl">IDA 18/mai</span><span class="val">BSB 04:30 → GRU 06:20 (LA3585)</span></div>
+    <div class="info-row"><span class="lbl"></span><span class="val">GRU 08:45 → MCO 16:40 (LA8126)</span></div>
+    <div class="info-row"><span class="lbl">VOLTA 28/mai</span><span class="val">MCO 15:40 → BOG 18:45 (LA4407)</span></div>
+    <div class="info-row"><span class="lbl"></span><span class="val">BOG 22:05 → GRU 06:20+1 (LA8185)</span></div>
+    <div class="info-row"><span class="lbl"></span><span class="val">GRU 08:15 → BSB 09:55 (LA4701)</span></div>
+  </div>
+  <div class="card"><h3>🏨 Hospedagem</h3>
+    <div class="info-row"><span class="lbl">Hotel</span><span class="val">Rosen Inn International ★★★</span></div>
+    <div class="info-row"><span class="lbl">Endereço</span><span class="val">7600 International Drive</span></div>
+    <div class="info-row"><span class="lbl">Check-in</span><span class="val">18/mai 16h</span></div>
+    <div class="info-row"><span class="lbl">Check-out</span><span class="val">28/mai 11h</span></div>
+    <div class="info-row"><span class="lbl">Quarto</span><span class="val">Quádruplo, 3 adultos</span></div>
+  </div>
+  <div class="card"><h3>🛡 Seguro-viagem (Assist Card LATAM 60)</h3>
+    <div class="info-row"><span class="lbl">Vigência</span><span class="val">18–28/mai/2027</span></div>
+    <div class="info-row"><span class="lbl">Cobertura médica</span><span class="val">US$ 60.000</span></div>
+    <div class="info-row"><span class="lbl">Emergência EUA</span><span class="val">1-800-874-2223</span></div>
+    <div class="info-row"><span class="lbl">WhatsApp</span><span class="val">+1 305 565 4317</span></div>
+    <div class="day-note" style="margin-top:10px">⚠️ Nos EUA, ligar ANTES de ir ao hospital.</div>
+  </div>
+  <div class="card"><h3>👥 Viajantes</h3>
+    <div class="info-row"><span class="lbl">Luciano · Greice · Davi</span><span class="val">3 pessoas</span></div>
+  </div>`;
+}
+function renderIng(){
+  document.getElementById('ingContent').innerHTML=`
+  <div class="card"><h3>🏰 Disney — 4-Park Magic (4 dias)</h3>
+    <div class="info-row"><span class="lbl">Parques</span><span class="val">MK · AK · HS · EPCOT</span></div>
+    <div class="info-row"><span class="lbl">Dias de uso</span><span class="val">19 a 22/mai</span></div>
+    <div class="info-row"><span class="lbl">Regra</span><span class="val">1 parque por dia</span></div>
+    <div class="day-note" style="margin-top:10px">Confirmar datas de início com a agência. Lightning Lane: decidir no dia conforme filas.</div>
+  </div>
+  <div class="card"><h3>🎢 Universal — 3 dias Park-to-Park</h3>
+    <div class="info-row"><span class="lbl">Parques</span><span class="val">Epic · Islands · Studios</span></div>
+    <div class="info-row"><span class="lbl">Dias de uso</span><span class="val">25 a 27/mai</span></div>
+    <div class="info-row"><span class="lbl">Inclui</span><span class="val">Epic Universe + Hogwarts Express</span></div>
+    <div class="day-note" style="margin-top:10px">Express Pass: avaliar no dia (Epic Universe tem filas de 4h+).</div>
+  </div>`;
+}
+function renderChk(){
+  const done=JSON.parse(localStorage.getItem('orl-chk')||'{}');
+  document.getElementById('chkContent').innerHTML=
+    `<div class="card">`+CHECKLIST.map((it,i)=>
+      `<div class="chk-item${done[i]?' done':''}">
+        <input type="checkbox" id="chk${i}" ${done[i]?'checked':''} onchange="toggleChk(${i})">
+        <label for="chk${i}">${esc(it)}</label></div>`).join('')+`</div>`;
+}
+function toggleChk(i){
+  const done=JSON.parse(localStorage.getItem('orl-chk')||'{}');
+  done[i]=!done[i];localStorage.setItem('orl-chk',JSON.stringify(done));renderChk();
+}
+function renderDicas(){
+  document.getElementById('dicasContent').innerHTML=DICAS.map(d=>
+    `<div class="card"><h3>${esc(d.t)}</h3><p style="font-size:14px;color:var(--muted)">${esc(d.d)}</p></div>`).join('');
+}
+
+/* ============ MAPA (Leaflet) ============ */
+function initMap(){
+  if(window._map||typeof L==='undefined')return;
+  const map=L.map('map').setView([28.42,-81.52],11);
+  window._map=map;
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  PLACES.forEach(p=>{
+    const color=CAT_COLOR[p.c]||'#5a6a7d';
+    L.circleMarker([p.lat,p.lng],{radius:8,fillColor:color,color:'#fff',weight:2,fillOpacity:.9})
+     .addTo(map).bindPopup(`<b>${esc(p.n)}</b><br>${esc(p.d)}`);
+  });
+  const leg=document.getElementById('mapLegend');
+  const cats={parque:'Parques',hotel:'Hotel',compras:'Compras',atracao:'Atrações',aeroporto:'Aeroporto'};
+  leg.innerHTML=Object.entries(cats).map(([k,v])=>
+    `<span><i class="dot" style="background:${CAT_COLOR[k]}"></i>${v}</span>`).join('');
+}
+
+/* ============ KB LOCAL (base de conhecimento do guia) ============ */
+const KB=[
+ {k:["magic kingdom","castelo","cinderela"],a:"O Magic Kingdom é o parque mais icônico da Disney. Faça rope drop no Seven Dwarfs Mine Train (o mais concorrido), depois Peter Pan, TRON e Space Mountain. O show de fogos 'Happily Ever After' às 20h30 é imperdível."},
+ {k:["seven dwarfs","mine train","sete anões"],a:"O Seven Dwarfs Mine Train é a atração mais disputada do Magic Kingdom. Faça logo na abertura (rope drop) ou considere o Lightning Lane individual."},
+ {k:["animal kingdom","avatar","pandora","safari"],a:"No Animal Kingdom, o Avatar Flight of Passage é o número 1 — faça primeiro na abertura. O Kilimanjaro Safaris é melhor de manhã para ver os animais ativos. O parque fecha cedo (~19h) e não tem fogos."},
+ {k:["hollywood","star wars","rise of the resistance","tower of terror"],a:"No Hollywood Studios, corra para o Slinky Dog Dash e o Rise of the Resistance logo na abertura — enchem muito rápido. À noite tem o show Fantasmic!."},
+ {k:["epcot","esfera","world showcase","guardians"],a:"O EPCOT tem o Guardians: Cosmic Rewind (melhor coaster, via virtual queue) e o World Showcase com 11 países para comer e beber. O show noturno 'Luminous' na lagoa fecha o dia."},
+ {k:["epic universe","nintendo","mario","harry potter ministry"],a:"O Epic Universe é o parque novo (2025). A atração Harry Potter: Battle at the Ministry tem filas de 4h+ — faça primeiro ou avalie o Express Pass. Tem Super Nintendo World, Dark Universe e How to Train Your Dragon."},
+ {k:["islands","hagrid","velocicoaster","hulk"],a:"No Islands of Adventure, o Hagrid's Motorbike Adventure é o número 1 (fila ~97min) — rope drop obrigatório. O VelociCoaster é o melhor coaster da Universal."},
+ {k:["universal studios","diagon","gringotts","minions"],a:"No Universal Studios, o destaque é a Diagon Alley com o Escape from Gringotts e a butterbeer. A nova Fast & Furious: Hollywood Drift abre em 2027."},
+ {k:["fila","rope drop","lightning lane","express","fura-fila","furar fila"],a:"A estratégia é rope drop: chegar na abertura do parque. As atrações top têm fila curta na 1ª hora. A decisão de comprar Lightning Lane (Disney) ou Express (Universal) fica para o dia, conforme o tamanho das filas."},
+ {k:["estacionamento","parking","carro"],a:"Disney: US$ 35/dia (paga 1x, vale nos 4 parques no mesmo dia). Universal: pague online antecipado (US$ 32 em vez de 35). Dica: aluguel Avis/Budget no MCO dá upgrade grátis para Prime Parking na Universal."},
+ {k:["clima","tempo","chuva","calor","temperatura"],a:"Maio em Orlando é quente e úmido (28-33°C), com pancadas de chuva à tarde. Leve poncho, protetor solar FPS 50+ e hidrate-se. O ar-condicionado interno é forte — leve um casaco leve."},
+ {k:["seguro","emergencia","hospital","assist card","911"],a:"Seguro Assist Card LATAM 60: nos EUA, ligue ANTES de ir ao hospital — toll-free 1-800-874-2223 ou WhatsApp +1 305 565 4317. Para emergências gerais, disque 911."},
+ {k:["comida","comer","restaurante","almoço","jantar"],a:"Nos parques, prefira os quick service (Satu'li Canteen no Animal Kingdom é ótimo). No EPCOT, coma pelo World Showcase. Na Universal, experimente a butterbeer e o Leaky Cauldron na Diagon Alley."},
+ {k:["compras","outlet","shopping","vineland"],a:"Reserve o domingo (23/mai) para compras: Vineland Premium Outlets (estacionamento grátis) e International Premium Outlets na I-Drive. O Walmart/Target é bom para compras de volume."},
+ {k:["memorial day","feriado","24"],a:"O Memorial Day (24/mai, segunda) é feriado nacional americano — o dia mais lotado do período. Por isso foi reservado como dia livre (descanso ou compras), evitando os parques."},
+ {k:["hotel","rosen","hospedagem"],a:"Vocês ficam no Rosen Inn International (7600 International Drive), quarto quádruplo para 3 adultos. Fica perto da Universal (~10min) e a ~25min da Disney."},
+ {k:["voo","voos","volta","chegada","aeroporto"],a:"Chegada: 18/mai às 16h40 no MCO (voo LA8126). Volta: 28/mai 15h40 (LA4407, via Bogotá e São Paulo), chegando em Brasília dia 29/mai às 09:55."},
+ {k:["davi","altura","criança","radical"],a:"O Davi tem 15 anos e 1,80m — passa em todas as alturas mínimas. O grupo todo pode fazer qualquer atração radical: VelociCoaster, Stardust Racers, Tower of Terror, Expedition Everest, tudo liberado."},
+];
+function localAI(q){
+  const nq=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  let best=null,score=0;
+  for(const e of KB){
+    let s=0;
+    for(const kw of e.k){const nk=kw.normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(nq.includes(nk))s+=2+nk.length*0.1;}
+    if(s>score){score=s;best=e;}
+  }
+  if(best&&score>=2)return best.a;
+  return "Sou o guia da sua viagem a Orlando! Posso ajudar com os parques (Magic Kingdom, Epic Universe...), estratégia de filas, estacionamento, clima, compras, seguro e a logística dos voos. Sobre o que quer saber?";
+}
+
+/* ============ CHAT IA ============ */
+const CHAT_CHIPS=["Como furar filas?","Melhor hora pro Avatar?","Onde estacionar?","Clima em maio?","Emergência médica"];
+function renderChatChips(){
+  document.getElementById('chatChips').innerHTML=CHAT_CHIPS.map(c=>
+    `<button onclick="askChip('${esc(c).replace(/'/g,"\\'")}')">${esc(c)}</button>`).join('');
+}
+function askChip(c){document.getElementById('chatInput').value=c;sendChat();}
+function addMsg(text,who){
+  const m=document.getElementById('chatMsgs');
+  const div=document.createElement('div');
+  div.className='msg '+who;
+  div.innerHTML=esc(text)+(who==='bot'?`<button class="speak" onclick='speak(this.parentNode.dataset.raw)' aria-label="Ouvir">&#128266;</button>`:'');
+  if(who==='bot')div.dataset.raw=text;
+  m.appendChild(div);m.scrollTop=m.scrollHeight;
+}
+function sendChat(){
+  const inp=document.getElementById('chatInput');
+  const q=inp.value.trim();if(!q)return;
+  addMsg(q,'user');inp.value='';
+  setTimeout(()=>addMsg(localAI(q),'bot'),250);
+}
+
+/* ============ TTS (neural + fallback speechSynthesis) ============ */
+const TTS={run:0,worker:null,ctx:null,voiceId:'faber',neural:false,msgId:0,wait:{}};
+const inSandbox=location.hostname.includes('claude') || location.protocol==='blob:';
+const canNeural=!inSandbox && 'caches' in window && typeof Worker!=='undefined' && typeof WebAssembly==='object';
+function speak(text){
+  if(!text)return;
+  ttsStop();
+  const run=++TTS.run;
+  document.getElementById('ttsBar').classList.add('show');
+  document.getElementById('ttsTxt').textContent=text.slice(0,60)+(text.length>60?'…':'');
+  // fallback garantido: speechSynthesis do sistema
+  speakSystem(text,run);
+}
+function speakSystem(text,run){
+  if(!('speechSynthesis' in window)){ttsStop();return;}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='pt-BR';u.rate=1;
+  const vs=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('pt'));
+  if(vs.length)u.voice=vs[0];
+  u.onend=()=>{if(run===TTS.run)ttsStop();};
+  speechSynthesis.speak(u);
+}
+function ttsStop(){
+  TTS.run++;
+  if('speechSynthesis' in window)speechSynthesis.cancel();
+  document.getElementById('ttsBar').classList.remove('show');
+}
+
+/* ============ DRAG-AND-DROP (long-press) ============ */
+let _dragIdx=null,_holdTimer=null,_curDayIdx=0;
+function enableDrag(){
+  document.querySelectorAll('.tl-item').forEach((el,i)=>{
+    const handle=el.querySelector('.drag-handle');
+    if(!handle)return;
+    const start=(e)=>{_dragIdx=i;el.classList.add('dragging');};
+    handle.addEventListener('touchstart',(e)=>{_holdTimer=setTimeout(()=>start(e),400);},{passive:true});
+    handle.addEventListener('touchend',()=>{clearTimeout(_holdTimer);finishDrag();});
+    handle.addEventListener('mousedown',(e)=>{_holdTimer=setTimeout(()=>start(e),300);});
+    handle.addEventListener('mouseup',()=>{clearTimeout(_holdTimer);finishDrag();});
+    el.draggable=true;
+    el.addEventListener('dragstart',()=>{_dragIdx=i;el.classList.add('dragging');});
+    el.addEventListener('dragend',finishDrag);
+    el.addEventListener('dragover',(e)=>{e.preventDefault();el.classList.add('drag-over');});
+    el.addEventListener('dragleave',()=>el.classList.remove('drag-over'));
+    el.addEventListener('drop',(e)=>{e.preventDefault();dropAt(i);});
+  });
+}
+function dropAt(target){
+  if(_dragIdx===null||_dragIdx===target)return;
+  const day=getDay(_curDayIdx);
+  const items=day.items;
+  const moved=items.splice(_dragIdx,1)[0];
+  items.splice(target,0,moved);
+  saveOrder();
+  showDay(_curDayIdx);
+}
+function finishDrag(){
+  document.querySelectorAll('.tl-item').forEach(x=>x.classList.remove('dragging','drag-over'));
+  _dragIdx=null;
+}
+function saveOrder(){
+  try{
+    const ord={};
+    DAYS.forEach((d,i)=>ord[i]=d.items.map(it=>it.t+'|'+it.n));
+    localStorage.setItem('orl-order',JSON.stringify(ord));
+  }catch(e){}
+}
+function applyOrder(){
+  // restaura a ordem salva pelo usuário (drag-and-drop) ao recarregar
+  let ord;
+  try{ord=JSON.parse(localStorage.getItem('orl-order')||'null');}catch(e){return;}
+  if(!ord)return;
+  DAYS.forEach((d,i)=>{
+    const want=ord[i];
+    if(!Array.isArray(want)||want.length!==d.items.length)return;
+    const byKey={};
+    d.items.forEach(it=>byKey[it.t+'|'+it.n]=it);
+    const reordered=want.map(k=>byKey[k]).filter(Boolean);
+    // só aplica se todos os itens casaram (evita perder item por mudança de dados)
+    if(reordered.length===d.items.length)d.items=reordered;
+  });
+}
+function getDay(i){return DAYS[i];}
+
+/* ============ PWA INSTALL ============ */
+let _deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',(e)=>{
+  e.preventDefault();_deferredPrompt=e;
+  document.getElementById('instBanner').classList.add('show');
+});
+function doInstall(){
+  document.getElementById('instBanner').classList.remove('show');
+  if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
+}
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=1').catch(()=>{}));
+}
+
+/* ============ INIT ============ */
+applyOrder();
+renderDayTabs();renderInfo();renderIng();renderChk();renderDicas();renderChatChips();
+addMsg("Olá! Sou o guia da viagem a Orlando 2027. Pergunte sobre os parques, filas, estacionamento, clima ou qualquer dica. 👋",'bot');
+// carregar Leaflet sob demanda
+(function(){
+  const css=document.createElement('link');css.rel='stylesheet';
+  css.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
+  document.head.appendChild(css);
+  const js=document.createElement('script');
+  js.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+  js.onload=initMap;document.body.appendChild(js);
+})();
+
+</script>
+</body>
+</html>
