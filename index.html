@@ -142,6 +142,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   font-size:14px;background:var(--card);color:var(--texto)}
 .chat-input button{background:var(--laranja-btn);color:#fff;border:none;border-radius:50%;width:44px;height:44px;
   font-size:18px;cursor:pointer;flex:0 0 auto}
+.chat-input #micBtn{background:var(--azul)}
+.chat-input #micBtn.rec{background:var(--verm);animation:micPulse 1s infinite}
+@keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(179,25,66,.5)}50%{box-shadow:0 0 0 7px rgba(179,25,66,0)}}
 .chat-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chat-chips button{background:var(--card);border:1px solid var(--azul);color:var(--azul);border-radius:16px;
   padding:5px 11px;font-size:12px;cursor:pointer}
@@ -183,7 +186,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v10</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v11</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -217,6 +220,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
     <div class="chat-msgs" id="chatMsgs"></div>
     <div class="chat-input">
       <input type="text" id="chatInput" placeholder="Pergunte algo sobre a viagem..." onkeydown="if(event.key==='Enter')sendChat()">
+      <button id="micBtn" onclick="toggleMic()" aria-label="Perguntar por voz" title="Perguntar por voz">&#127908;</button>
       <button onclick="sendChat()" aria-label="Enviar">&#10148;</button>
     </div>
   </div>
@@ -723,6 +727,37 @@ function renderChatChips(){
     `<button onclick="askChip('${esc(c).replace(/'/g,"\\'")}')">${esc(c)}</button>`).join('');
 }
 function askChip(c){document.getElementById('chatInput').value=c;sendChat();}
+
+/* ---- Perguntar por voz (reconhecimento de fala do navegador) ---- */
+let _recog=null,_recActive=false;
+function toggleMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const btn=document.getElementById('micBtn');
+  if(!SR){addMsg("Seu navegador não suporta ditar por voz. No celular, use o Chrome.",'bot');return;}
+  if(_recActive){try{_recog.stop();}catch(e){}return;}
+  _recog=new SR();
+  _recog.lang='pt-BR';_recog.interimResults=true;_recog.continuous=false;
+  const inp=document.getElementById('chatInput');
+  let finalTxt='';
+  _recog.onstart=()=>{_recActive=true;btn.classList.add('rec');inp.placeholder='Ouvindo… fale sua pergunta';};
+  _recog.onresult=(e)=>{
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      if(e.results[i].isFinal)finalTxt+=t;else interim+=t;
+    }
+    inp.value=(finalTxt+interim).trim();
+  };
+  _recog.onerror=(e)=>{
+    btn.classList.remove('rec');_recActive=false;inp.placeholder='Pergunte algo sobre a viagem...';
+    if(e.error==='not-allowed'||e.error==='service-not-allowed')addMsg("Preciso de permissão para usar o microfone. Toque no cadeado da barra de endereço e libere o microfone.",'bot');
+  };
+  _recog.onend=()=>{
+    btn.classList.remove('rec');_recActive=false;inp.placeholder='Pergunte algo sobre a viagem...';
+    if(inp.value.trim())sendChat(); // envia automaticamente a pergunta ditada
+  };
+  try{_recog.start();}catch(e){}
+}
 function addMsg(text,who){
   const m=document.getElementById('chatMsgs');
   const div=document.createElement('div');
@@ -820,13 +855,14 @@ async function askGemini(q,key){
   return geminiCall(key,prompt,sys);
 }
 async function geminiCall(key,userText,systemText){
-  const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(key);
+  const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
   const body={
     systemInstruction:{parts:[{text:systemText}]},
     contents:[{role:'user',parts:[{text:userText}]}],
     generationConfig:{temperature:0.8,maxOutputTokens:1024}
   };
-  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  // chave vai no header (não na URL) p/ não vazar em log/histórico/Referer
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
   if(!res.ok){
     let msg='HTTP '+res.status;
     try{const j=await res.json();if(j.error&&j.error.message)msg=j.error.message;}catch(e){}
@@ -882,13 +918,13 @@ function speak(text){
 async function speakGemini(text,run){
   const key=getGeminiKey();
   const voice=getGeminiVoice();
-  const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent?key='+encodeURIComponent(key);
+  const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent';
   const body={
     contents:[{parts:[{text:text}]}],
     generationConfig:{responseModalities:['AUDIO'],
       speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}
   };
-  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
   if(!res.ok)throw new Error('TTS HTTP '+res.status);
   const j=await res.json();
   const part=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0];
@@ -1060,7 +1096,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=10').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=11').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
