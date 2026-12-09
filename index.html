@@ -194,7 +194,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v14</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v15</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -838,6 +838,7 @@ function sendChat(){
 function botReply(text){
   addMsg(text,'bot');
   if(getAutoRead())speak(text);
+  prewarmAudio(text); // já prepara o áudio p/ o Compartilhar ser instantâneo
 }
 function getAutoRead(){try{return localStorage.getItem('orl-autoread')!=='0';}catch(e){return true;}}
 function setAutoRead(on){try{localStorage.setItem('orl-autoread',on?'1':'0');}catch(e){}
@@ -861,32 +862,43 @@ async function downloadAudio(text,btn){
   finally{if(btn){btn.disabled=false;btn.textContent=old;}}
 }
 async function shareReply(text,btn){
-  // 1) tenta compartilhar o ÁUDIO pela folha nativa (lista o WhatsApp já instalado e anexa o arquivo)
-  if(getGeminiKey() && navigator.canShare){
-    const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='⏳ Gerando…';}
+  const cached=getCachedAudio(text);
+  // 1) ÁUDIO JÁ PRONTO em cache: compartilha NA HORA (sem rede antes do share -> preserva o gesto)
+  if(cached && navigator.canShare){
+    const file=new File([cached],wavName(),{type:'audio/wav'});
+    if(navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],text:text});}catch(e){}
+      return;
+    }
+  }
+  // 2) áudio ainda não pronto, mas há chave: gerar o share travaria (perde o gesto).
+  //    Em vez de travar, baixa o .wav e orienta a encaminhar — o fluxo que funciona no WhatsApp.
+  if(getGeminiKey()){
+    const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='⏳ Gerando áudio…';}
     try{
       const blob=await audioWavFromText(text);
       const file=new File([blob],wavName(),{type:'audio/wav'});
-      if(navigator.canShare({files:[file]})){
-        await navigator.share({files:[file],text:text});
-        if(btn){btn.disabled=false;btn.textContent=old;}
-        return;
+      // tenta a folha nativa (se o navegador ainda aceitar); senão, baixa
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        try{await navigator.share({files:[file],text:text});if(btn){btn.disabled=false;btn.textContent=old;}return;}catch(e){}
       }
-    }catch(e){if(e&&e.name==='AbortError'){if(btn){btn.disabled=false;btn.textContent=old;}return;}}
-    if(btn){btn.disabled=false;btn.textContent=old;}
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download=wavName();
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),4000);
+      addMsg("Áudio salvo no aparelho. Para encaminhar: abra o WhatsApp → anexar → Documentos/Áudio e escolha o arquivo. (Da próxima vez, toque em Compartilhar após a resposta ser lida, que ele já vai anexado.)",'bot',false);
+    }catch(e){addMsg("Não consegui gerar o áudio ("+(e.message||e)+"). Confira a chave e a conexão.",'bot',false);}
+    finally{if(btn){btn.disabled=false;btn.textContent=old;}}
+    return;
   }
-  // 2) folha nativa com o TEXTO (também lista o WhatsApp instalado — não é a versão web)
+  // 3) sem chave Gemini: compartilha o TEXTO pela folha nativa ou abre o app do WhatsApp
   if(navigator.share){
     try{await navigator.share({text:text});return;}catch(e){if(e&&e.name==='AbortError')return;}
   }
-  // 3) sem Web Share: abre o APP nativo do WhatsApp (esquema whatsapp://), não o wa.me web
   const wtext=encodeURIComponent(text);
   const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if(isMobile){
-    location.href='whatsapp://send?text='+wtext; // abre o app instalado
-  }else{
-    window.open('https://wa.me/?text='+wtext,'_blank'); // no desktop, web mesmo
-  }
+  if(isMobile)location.href='whatsapp://send?text='+wtext;
+  else window.open('https://wa.me/?text='+wtext,'_blank');
 }
 function addThinking(){
   const m=document.getElementById('chatMsgs');
@@ -1013,26 +1025,40 @@ function speak(text){
     speakSystem(text,run);
   }
 }
-// chama o TTS do Gemini e devolve {b64, mime} do áudio
+// chama o TTS do Gemini e devolve {b64, mime} — concatena TODAS as partes de áudio (evita cortar o fim)
 async function geminiTTSBytes(text){
   const key=getGeminiKey();
   const voice=getGeminiVoice();
   const url='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent';
   const body={
     contents:[{parts:[{text:text}]}],
-    generationConfig:{responseModalities:['AUDIO'],
+    generationConfig:{responseModalities:['AUDIO'],temperature:0,
       speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}
   };
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
   if(!res.ok)throw new Error('TTS HTTP '+res.status);
   const j=await res.json();
-  const part=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts[0];
-  const b64=part&&part.inlineData&&part.inlineData.data;
-  if(!b64)throw new Error('sem áudio');
-  return {b64,mime:part.inlineData.mimeType};
+  const cand=j.candidates&&j.candidates[0];
+  const parts=(cand&&cand.content&&cand.content.parts)||[];
+  // junta todos os pedaços de áudio (às vezes vem em várias partes inlineData)
+  const audioParts=parts.filter(p=>p.inlineData&&p.inlineData.data);
+  if(!audioParts.length)throw new Error('sem áudio');
+  // concatena os base64 decodificados em um único buffer de bytes
+  let total=0;const chunks=audioParts.map(p=>{
+    const bin=atob(p.inlineData.data);const u=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);total+=u.length;return u;
+  });
+  const all=new Uint8Array(total);let off=0;for(const c of chunks){all.set(c,off);off+=c.length;}
+  // re-base64 (o decodePCM espera base64)
+  let s='';for(let i=0;i<all.length;i++)s+=String.fromCharCode(all[i]);
+  if(cand&&cand.finishReason&&cand.finishReason!=='STOP'&&cand.finishReason!=='MAX_TOKENS')
+    {/* segue com o que veio */}
+  return {b64:btoa(s),mime:audioParts[0].inlineData.mimeType};
 }
 async function speakGemini(text,run){
   const {b64,mime}=await geminiTTSBytes(text);
+  // guarda no cache de áudio p/ o Compartilhar/Baixar não gerar de novo
+  try{const {pcm,sr}=decodePCM(b64,mime);AUDIO_CACHE.set(audioKey(text),pcmToWavBlob(pcm,sr));}catch(e){}
   if(run!==TTS.run)return;
   await playPCM(b64,run,mime);
 }
@@ -1089,10 +1115,29 @@ function pcmToWavBlob(pcm,sr){
   return new Blob([buf],{type:'audio/wav'});
 }
 // gera o WAV da resposta (reusa o TTS do Gemini)
+/* cache de áudio por (texto+voz): evita gerar de novo e permite compartilhar instantâneo */
+const AUDIO_CACHE=new Map();
+function audioKey(text){return getGeminiVoice()+'::'+text;}
+function getCachedAudio(text){return AUDIO_CACHE.get(audioKey(text))||null;}
 async function audioWavFromText(text){
+  const k=audioKey(text);
+  if(AUDIO_CACHE.has(k))return AUDIO_CACHE.get(k);
   const {b64,mime}=await geminiTTSBytes(text);
   const {pcm,sr}=decodePCM(b64,mime);
-  return pcmToWavBlob(pcm,sr);
+  const blob=pcmToWavBlob(pcm,sr);
+  AUDIO_CACHE.set(k,blob);
+  if(AUDIO_CACHE.size>12){const first=AUDIO_CACHE.keys().next().value;AUDIO_CACHE.delete(first);} // limita memória
+  return blob;
+}
+// gera o áudio em segundo plano logo que a resposta chega, p/ o Compartilhar ser instantâneo
+function prewarmAudio(text){
+  if(!getGeminiKey())return;
+  if(getAutoRead())return; // se vai ler em voz alta, o speak já gera e cacheia o áudio
+  audioWavFromText(text).then(()=>{
+    // habilita o botão Compartilhar da última resposta, se estava aguardando
+    const last=[...document.querySelectorAll('#chatMsgs .msg.bot')].pop();
+    if(last&&last.dataset.raw===text){const b=last.querySelector('.msg-acts button');if(b)b.classList.add('ready');}
+  }).catch(()=>{});
 }
 function pickVoice(){
   const vs=speechSynthesis.getVoices();
@@ -1217,7 +1262,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=14').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=15').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
