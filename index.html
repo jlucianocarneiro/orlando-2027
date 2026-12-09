@@ -66,6 +66,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
 .day-tab .dnum{font-size:17px;font-weight:700;display:block}
 .day-tab .dwd{font-size:11px;opacity:.8}
 
+/* CARROSSEL dos dias */
+#dayContent{touch-action:pan-y;will-change:transform}
+#dayContent.swiping{transition:none}
+#dayContent.sliding{transition:transform .28s cubic-bezier(.4,0,.2,1)}
+@keyframes dayEnterL{from{transform:translateX(100%);opacity:.4}to{transform:translateX(0);opacity:1}}
+@keyframes dayEnterR{from{transform:translateX(-100%);opacity:.4}to{transform:translateX(0);opacity:1}}
+#dayContent.enter-l{animation:dayEnterL .28s cubic-bezier(.4,0,.2,1)}
+#dayContent.enter-r{animation:dayEnterR .28s cubic-bezier(.4,0,.2,1)}
+
 /* DIA header */
 .day-head{background:var(--azul);color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:14px}
 .day-head .dh-park{font-size:18px;font-weight:700}
@@ -170,7 +179,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v2</span></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v3</span></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -533,7 +542,7 @@ function renderDayTabs(){
       <span class="dnum">${d.d}</span><span class="dwd">${d.wd}</span></div>`).join('');
   showDay(0);
 }
-function showDay(i,el){
+function showDay(i,el,dir){
   i=Math.max(0,Math.min(DAYS.length-1,i));
   _curDayIdx=i;
   const tabEls=document.querySelectorAll('.day-tab');
@@ -559,6 +568,12 @@ function showDay(i,el){
     ${d.note?`<div class="day-note">💡 ${esc(d.note)}</div>`:''}
     ${items}`;
   if(typeof enableDrag==='function')enableDrag();
+  // animação de entrada do carrossel
+  if(dir){const dc=document.getElementById('dayContent');
+    dc.classList.remove('enter-l','enter-r','swiping','sliding');
+    dc.style.transform='';
+    void dc.offsetWidth; // reinicia a animação
+    dc.classList.add(dir>0?'enter-l':'enter-r');}
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
@@ -790,7 +805,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=2').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=3').catch(()=>{}));
 }
 
 /* ============ INIT ============ */
@@ -807,28 +822,58 @@ addMsg("Olá! Sou o guia da viagem a Orlando 2027. Pergunte sobre os parques, fi
   js.onload=initMap;document.body.appendChild(js);
 })();
 
-/* ============ SWIPE ENTRE DIAS ============ */
+/* ============ SWIPE/CARROSSEL ENTRE DIAS ============ */
 (function(){
   const area=document.getElementById('dayContent');
   if(!area)return;
-  let x0=0,y0=0,active=false,fromHandle=false;
-  const THRESH=50; // px mínimos horizontais
+  let x0=0,y0=0,active=false,fromHandle=false,lock=null,W=1;
+  const THRESH=60; // px p/ confirmar a troca
   function start(x,y,target){
-    x0=x;y0=y;active=true;
+    x0=x;y0=y;active=true;lock=null;
+    W=area.offsetWidth||1;
     fromHandle=!!(target&&target.closest&&target.closest('.drag-handle'));
+    area.classList.remove('sliding','enter-l','enter-r');
+  }
+  function move(x,y){
+    if(!active||fromHandle)return;
+    const dx=x-x0,dy=y-y0;
+    if(lock===null){ // decide o eixo no 1º movimento relevante
+      if(Math.abs(dx)<6&&Math.abs(dy)<6)return;
+      lock=Math.abs(dx)>Math.abs(dy)?'x':'y';
+    }
+    if(lock!=='x')return;
+    // nas pontas, resiste (arrasta só 1/3)
+    const atEdge=(dx>0&&_curDayIdx===0)||(dx<0&&_curDayIdx===DAYS.length-1);
+    area.classList.add('swiping');
+    area.style.transform='translateX('+(atEdge?dx/3:dx)+'px)';
   }
   function end(x,y){
     if(!active)return;active=false;
-    if(fromHandle)return; // não interferir no reordenamento de cards
-    const dx=x-x0,dy=y-y0;
-    if(Math.abs(dx)<THRESH||Math.abs(dx)<=Math.abs(dy))return; // precisa ser gesto horizontal
-    showDay(_curDayIdx+(dx<0?1:-1)); // esquerda=próximo, direita=anterior
+    area.classList.remove('swiping');
+    if(fromHandle||lock!=='x'){area.style.transform='';return;}
+    const dx=x-x0;
+    const go=Math.abs(dx)>=THRESH;
+    const next=_curDayIdx+(dx<0?1:-1);
+    if(go&&next>=0&&next<DAYS.length){
+      // desliza o atual p/ fora, depois mostra o novo entrando
+      area.classList.add('sliding');
+      area.style.transform='translateX('+(dx<0?-W:W)+'px)';
+      const dir=dx<0?1:-1;
+      setTimeout(()=>showDay(next,null,dir),180);
+    }else{
+      // volta ao lugar
+      area.classList.add('sliding');
+      area.style.transform='translateX(0)';
+      setTimeout(()=>{area.classList.remove('sliding');area.style.transform='';},200);
+    }
   }
   area.addEventListener('touchstart',e=>{const t=e.touches[0];start(t.clientX,t.clientY,e.target);},{passive:true});
+  area.addEventListener('touchmove',e=>{const t=e.touches[0];move(t.clientX,t.clientY);},{passive:true});
   area.addEventListener('touchend',e=>{const t=e.changedTouches[0];end(t.clientX,t.clientY);},{passive:true});
-  // suporte a mouse (desktop): arrastar segurando o botão
-  area.addEventListener('mousedown',e=>start(e.clientX,e.clientY,e.target));
-  area.addEventListener('mouseup',e=>end(e.clientX,e.clientY));
+  // suporte a mouse (desktop)
+  area.addEventListener('mousedown',e=>{start(e.clientX,e.clientY,e.target);});
+  area.addEventListener('mousemove',e=>{if(active)move(e.clientX,e.clientY);});
+  window.addEventListener('mouseup',e=>{if(active)end(e.clientX,e.clientY);});
 })();
 </script>
 </body>
