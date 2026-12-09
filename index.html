@@ -183,7 +183,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v5</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v6</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -693,7 +693,7 @@ const KB=[
  {k:["islands","hagrid","velocicoaster","hulk"],a:"No Islands of Adventure, o Hagrid's Motorbike Adventure é o número 1 (fila ~97min) — rope drop obrigatório. O VelociCoaster é o melhor coaster da Universal."},
  {k:["universal studios","diagon","gringotts","minions"],a:"No Universal Studios, o destaque é a Diagon Alley com o Escape from Gringotts e a butterbeer. A nova Fast & Furious: Hollywood Drift abre em 2027."},
  {k:["fila","rope drop","lightning lane","express","fura-fila","furar fila"],a:"A estratégia é rope drop: chegar na abertura do parque. As atrações top têm fila curta na 1ª hora. A decisão de comprar Lightning Lane (Disney) ou Express (Universal) fica para o dia, conforme o tamanho das filas."},
- {k:["estacionamento","parking","carro"],a:"Disney: US$ 35/dia (paga 1x, vale nos 4 parques no mesmo dia). Universal: pague online antecipado (US$ 32 em vez de 35). Dica: aluguel Avis/Budget no MCO dá upgrade grátis para Prime Parking na Universal."},
+ {k:["estacion","parking","carro","vaga","onde parar","deixar o carro"],a:"Disney: US$ 35/dia (paga 1x, vale nos 4 parques no mesmo dia). Universal: pague online antecipado (US$ 32 em vez de 35). Dica: aluguel Avis/Budget no MCO dá upgrade grátis para Prime Parking na Universal."},
  {k:["clima","tempo","chuva","calor","temperatura"],a:"Maio em Orlando é quente e úmido (28-33°C), com pancadas de chuva à tarde. Leve poncho, protetor solar FPS 50+ e hidrate-se. O ar-condicionado interno é forte — leve um casaco leve."},
  {k:["seguro","emergencia","hospital","assist card","911"],a:"Seguro Assist Card LATAM 60: nos EUA, ligue ANTES de ir ao hospital — toll-free 1-800-874-2223 ou WhatsApp +1 305 565 4317. Para emergências gerais, disque 911."},
  {k:["comida","comer","restaurante","almoço","jantar"],a:"Nos parques, prefira os quick service (Satu'li Canteen no Animal Kingdom é ótimo). No EPCOT, coma pelo World Showcase. Na Universal, experimente a butterbeer e o Leaky Cauldron na Diagon Alley."},
@@ -987,7 +987,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=5').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=6').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
