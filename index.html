@@ -194,7 +194,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v15</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v16</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -969,7 +969,7 @@ async function geminiCall(key,userText,systemText){
   const body={
     systemInstruction:{parts:[{text:systemText}]},
     contents:[{role:'user',parts:[{text:userText}]}],
-    generationConfig:{temperature:0.8,maxOutputTokens:1024}
+    generationConfig:{temperature:0.8,maxOutputTokens:8192}
   };
   // chave vai no header (não na URL) p/ não vazar em log/histórico/Referer
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
@@ -989,8 +989,14 @@ async function geminiCall(key,userText,systemText){
   if(cand.finishReason==='MAX_TOKENS'&&!(cand.content&&cand.content.parts))throw new Error('resposta longa demais, tente perguntar algo mais específico');
   // descarta partes de "thought" (raciocínio), concatena só o texto final
   const parts=(cand.content&&cand.content.parts)||[];
-  const txt=parts.filter(p=>p.text&&!p.thought).map(p=>p.text).join(' ').trim();
+  let txt=parts.filter(p=>p.text&&!p.thought).map(p=>p.text).join(' ').trim();
   if(!txt)throw new Error('o Gemini não retornou texto');
+  // resposta cortada por limite: nunca entregar no meio de uma frase
+  if(cand.finishReason==='MAX_TOKENS'){
+    const m=txt.match(/^[\s\S]*[.!?…](?=\s|$)/);
+    if(m&&m[0].length>40)txt=m[0];
+    txt+=' (Resumi para não cortar. Se quiser mais detalhes, é só perguntar.)';
+  }
   return txt;
 }
 
@@ -1051,16 +1057,26 @@ async function geminiTTSBytes(text){
   const all=new Uint8Array(total);let off=0;for(const c of chunks){all.set(c,off);off+=c.length;}
   // re-base64 (o decodePCM espera base64)
   let s='';for(let i=0;i<all.length;i++)s+=String.fromCharCode(all[i]);
-  if(cand&&cand.finishReason&&cand.finishReason!=='STOP'&&cand.finishReason!=='MAX_TOKENS')
-    {/* segue com o que veio */}
-  return {b64:btoa(s),mime:audioParts[0].inlineData.mimeType};
+  return {b64:btoa(s),mime:audioParts[0].inlineData.mimeType,
+          finish:(cand&&cand.finishReason)||'STOP',bytes:all.length};
 }
+// gera o áudio e, se o Gemini não terminar com STOP (áudio parado antes do fim), tenta de novo 1x
+async function geminiTTSComplete(text){
+  const a=await geminiTTSBytes(text);
+  if(a.finish==='STOP')return a;
+  try{
+    const b=await geminiTTSBytes(text);
+    if(b.finish==='STOP')return b;
+    return b.bytes>a.bytes?b:a; // fica com o mais longo
+  }catch(e){return a;}
+}
+// toca no chat o MESMO arquivo que vai para o Compartilhar/Baixar (fonte única)
 async function speakGemini(text,run){
-  const {b64,mime}=await geminiTTSBytes(text);
-  // guarda no cache de áudio p/ o Compartilhar/Baixar não gerar de novo
-  try{const {pcm,sr}=decodePCM(b64,mime);AUDIO_CACHE.set(audioKey(text),pcmToWavBlob(pcm,sr));}catch(e){}
+  const blob=await audioWavFromText(text);
   if(run!==TTS.run)return;
-  await playPCM(b64,run,mime);
+  const buf=new Uint8Array(await blob.arrayBuffer());
+  let s='';for(let i=0;i<buf.length;i++)s+=String.fromCharCode(buf[i]);
+  await playPCM(btoa(s),run,'audio/wav');
 }
 // o Gemini devolve PCM 16-bit mono (base64; às vezes com cabeçalho WAV) — extrai {pcm, sr}
 function decodePCM(b64,mime){
@@ -1119,15 +1135,22 @@ function pcmToWavBlob(pcm,sr){
 const AUDIO_CACHE=new Map();
 function audioKey(text){return getGeminiVoice()+'::'+text;}
 function getCachedAudio(text){return AUDIO_CACHE.get(audioKey(text))||null;}
-async function audioWavFromText(text){
+const AUDIO_PENDING=new Map(); // gerações em andamento: quem chegar depois espera a mesma
+function audioWavFromText(text){
   const k=audioKey(text);
-  if(AUDIO_CACHE.has(k))return AUDIO_CACHE.get(k);
-  const {b64,mime}=await geminiTTSBytes(text);
-  const {pcm,sr}=decodePCM(b64,mime);
-  const blob=pcmToWavBlob(pcm,sr);
-  AUDIO_CACHE.set(k,blob);
-  if(AUDIO_CACHE.size>12){const first=AUDIO_CACHE.keys().next().value;AUDIO_CACHE.delete(first);} // limita memória
-  return blob;
+  if(AUDIO_CACHE.has(k))return Promise.resolve(AUDIO_CACHE.get(k));
+  if(AUDIO_PENDING.has(k))return AUDIO_PENDING.get(k);
+  const p=(async()=>{
+    const {b64,mime}=await geminiTTSComplete(text);
+    const {pcm,sr}=decodePCM(b64,mime);
+    const blob=pcmToWavBlob(pcm,sr);
+    AUDIO_CACHE.set(k,blob);
+    if(AUDIO_CACHE.size>12){const first=AUDIO_CACHE.keys().next().value;AUDIO_CACHE.delete(first);} // limita memória
+    return blob;
+  })();
+  AUDIO_PENDING.set(k,p);
+  p.finally(()=>AUDIO_PENDING.delete(k)).catch(()=>{});
+  return p;
 }
 // gera o áudio em segundo plano logo que a resposta chega, p/ o Compartilhar ser instantâneo
 function prewarmAudio(text){
@@ -1262,7 +1285,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=15').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=16').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
