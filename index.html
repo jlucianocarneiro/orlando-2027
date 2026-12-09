@@ -151,7 +151,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
 .chat-input #micBtn.rec{background:var(--verm);animation:micPulse 1s infinite}
 @keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(179,25,66,.5)}50%{box-shadow:0 0 0 7px rgba(179,25,66,0)}}
 .autoread-btn{background:var(--card);border:1px solid var(--borda);color:var(--muted);border-radius:16px;
-  padding:5px 12px;font-size:12px;cursor:pointer;margin-bottom:10px}
+  padding:5px 12px;font-size:12px;cursor:pointer}
 .autoread-btn.on{border-color:var(--laranja-btn);color:var(--laranja-btn);font-weight:600}
 .chat-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chat-chips button{background:var(--card);border:1px solid var(--azul);color:var(--azul);border-radius:16px;
@@ -194,7 +194,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v13</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v14</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -223,7 +223,10 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <section class="sec" id="sec-chat">
   <div class="sec-title">&#129302; Guia IA</div>
   <div class="sec-sub">Pergunte sobre atrações, filas, parques e dicas · configure a IA e a voz em Info &rarr; Configurações</div>
-  <button id="autoReadBtn" class="autoread-btn" onclick="toggleAutoRead()">🔊 Ler respostas: ligado</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+    <button id="autoReadBtn" class="autoread-btn" onclick="toggleAutoRead()">🔊 Ler respostas: ligado</button>
+    <button class="autoread-btn" onclick="clearChat()">🗑️ Limpar conversa</button>
+  </div>
   <div class="chat-chips" id="chatChips"></div>
   <div class="chat-wrap">
     <div class="chat-msgs" id="chatMsgs"></div>
@@ -742,7 +745,7 @@ let _recog=null,_recActive=false;
 function toggleMic(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   const btn=document.getElementById('micBtn');
-  if(!SR){addMsg("Seu navegador não suporta ditar por voz. No celular, use o Chrome.",'bot');return;}
+  if(!SR){addMsg("Seu navegador não suporta ditar por voz. No celular, use o Chrome.",'bot',false);return;}
   if(_recActive){try{_recog.stop();}catch(e){}return;}
   _recog=new SR();
   _recog.lang='pt-BR';_recog.interimResults=true;_recog.continuous=false;
@@ -759,7 +762,7 @@ function toggleMic(){
   };
   _recog.onerror=(e)=>{
     btn.classList.remove('rec');_recActive=false;inp.placeholder='Pergunte algo sobre a viagem...';
-    if(e.error==='not-allowed'||e.error==='service-not-allowed')addMsg("Preciso de permissão para usar o microfone. Toque no cadeado da barra de endereço e libere o microfone.",'bot');
+    if(e.error==='not-allowed'||e.error==='service-not-allowed')addMsg("Preciso de permissão para usar o microfone. Toque no cadeado da barra de endereço e libere o microfone.",'bot',false);
   };
   _recog.onend=()=>{
     btn.classList.remove('rec');_recActive=false;inp.placeholder='Pergunte algo sobre a viagem...';
@@ -767,7 +770,7 @@ function toggleMic(){
   };
   try{_recog.start();}catch(e){}
 }
-function addMsg(text,who){
+function addMsg(text,who,save){
   const m=document.getElementById('chatMsgs');
   const div=document.createElement('div');
   div.className='msg '+who;
@@ -776,13 +779,36 @@ function addMsg(text,who){
     div.innerHTML=esc(text)
       +`<button class="speak" onclick='speak(this.parentNode.dataset.raw)' aria-label="Ouvir">&#128266;</button>`
       +`<div class="msg-acts">`
-      +`<button onclick='shareReply(this.closest(".msg").dataset.raw,this)'>↗️ WhatsApp</button>`
+      +`<button onclick='shareReply(this.closest(".msg").dataset.raw,this)'>↗️ Compartilhar</button>`
       +`<button onclick='downloadAudio(this.closest(".msg").dataset.raw,this)'>⬇️ Áudio</button>`
       +`</div>`;
   }else{
     div.textContent=text;
   }
   m.appendChild(div);m.scrollTop=m.scrollHeight;
+  if(save!==false)saveChatLog(text,who); // persiste a conversa (menos saudação/avisos)
+}
+/* ---- Conversa persistida (localStorage) ---- */
+function loadChatLog(){try{return JSON.parse(localStorage.getItem('orl-chatlog')||'[]');}catch(e){return [];}}
+function saveChatLog(text,who){
+  try{
+    const log=loadChatLog();
+    log.push({t:text,w:who});
+    while(log.length>120)log.shift(); // guarda as últimas ~120 mensagens
+    localStorage.setItem('orl-chatlog',JSON.stringify(log));
+  }catch(e){}
+}
+function renderChatLog(){
+  const log=loadChatLog();
+  if(!log.length)return false;
+  log.forEach(x=>addMsg(x.t,x.w,false)); // re-exibe sem re-salvar
+  return true;
+}
+function clearChat(){
+  try{localStorage.removeItem('orl-chatlog');}catch(e){}
+  CHAT_HIST.length=0;
+  const m=document.getElementById('chatMsgs');if(m)m.innerHTML='';
+  addMsg("Conversa apagada. Pode começar de novo! 👋",'bot',false);
 }
 /* ---- Memória curta da conversa (para a IA não repetir) ---- */
 const CHAT_HIST=[];
@@ -823,7 +849,7 @@ function toggleAutoRead(){setAutoRead(!getAutoRead());}
 /* ---- Baixar áudio da resposta e compartilhar no WhatsApp ---- */
 function wavName(){return 'guia-orlando-'+Date.now()+'.wav';}
 async function downloadAudio(text,btn){
-  if(!getGeminiKey()){addMsg("Para baixar o áudio, configure a chave Gemini em Info → Configurações (as vozes neurais geram o arquivo).",'bot');return;}
+  if(!getGeminiKey()){addMsg("Para baixar o áudio, configure a chave Gemini em Info → Configurações (as vozes neurais geram o arquivo).",'bot',false);return;}
   const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='⏳ Gerando…';}
   try{
     const blob=await audioWavFromText(text);
@@ -831,11 +857,11 @@ async function downloadAudio(text,btn){
     const a=document.createElement('a');a.href=url;a.download=wavName();
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),4000);
-  }catch(e){addMsg("Não consegui gerar o áudio ("+(e.message||e)+"). Verifique a chave e a conexão.",'bot');}
+  }catch(e){addMsg("Não consegui gerar o áudio ("+(e.message||e)+"). Verifique a chave e a conexão.",'bot',false);}
   finally{if(btn){btn.disabled=false;btn.textContent=old;}}
 }
 async function shareReply(text,btn){
-  // 1) tenta compartilhar o ÁUDIO pela folha nativa (Android lista o WhatsApp e anexa o arquivo)
+  // 1) tenta compartilhar o ÁUDIO pela folha nativa (lista o WhatsApp já instalado e anexa o arquivo)
   if(getGeminiKey() && navigator.canShare){
     const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='⏳ Gerando…';}
     try{
@@ -846,14 +872,21 @@ async function shareReply(text,btn){
         if(btn){btn.disabled=false;btn.textContent=old;}
         return;
       }
-    }catch(e){/* cai para texto */}
+    }catch(e){if(e&&e.name==='AbortError'){if(btn){btn.disabled=false;btn.textContent=old;}return;}}
     if(btn){btn.disabled=false;btn.textContent=old;}
   }
-  // 2) fallback: compartilha o TEXTO (Web Share nativo ou link wa.me)
+  // 2) folha nativa com o TEXTO (também lista o WhatsApp instalado — não é a versão web)
   if(navigator.share){
-    try{await navigator.share({text:text});return;}catch(e){}
+    try{await navigator.share({text:text});return;}catch(e){if(e&&e.name==='AbortError')return;}
   }
-  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+  // 3) sem Web Share: abre o APP nativo do WhatsApp (esquema whatsapp://), não o wa.me web
+  const wtext=encodeURIComponent(text);
+  const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if(isMobile){
+    location.href='whatsapp://send?text='+wtext; // abre o app instalado
+  }else{
+    window.open('https://wa.me/?text='+wtext,'_blank'); // no desktop, web mesmo
+  }
 }
 function addThinking(){
   const m=document.getElementById('chatMsgs');
@@ -1184,7 +1217,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=13').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=14').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
@@ -1206,7 +1239,11 @@ async function forceUpdate(btn){
 applyOrder();
 renderDayTabs();renderInfo();renderIng();renderChk();renderDicas();renderChatChips();
 setAutoRead(getAutoRead()); // reflete o estado salvo no botão de autoleitura
-addMsg("Olá! Sou o guia da viagem a Orlando 2027. Pergunte sobre os parques, filas, estacionamento, clima ou qualquer dica. 👋",'bot');
+// restaura a conversa salva; se não houver, mostra a saudação (sem salvá-la)
+if(!renderChatLog())
+  addMsg("Olá! Sou o guia da viagem a Orlando 2027. Pergunte sobre os parques, filas, estacionamento, clima ou qualquer dica. 👋",'bot',false);
+// reconstrói o contexto curto da IA a partir do log (pares pergunta→resposta)
+(function(){const log=loadChatLog();for(let i=0;i<log.length-1;i++){if(log[i].w==='user'&&log[i+1].w==='bot'){CHAT_HIST.push({u:log[i].t,a:log[i+1].t});}}while(CHAT_HIST.length>8)CHAT_HIST.shift();})();
 // carregar Leaflet sob demanda
 (function(){
   const css=document.createElement('link');css.rel='stylesheet';
