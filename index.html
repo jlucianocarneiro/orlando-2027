@@ -194,7 +194,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v16</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v17</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -653,15 +653,25 @@ function renderIng(){
   document.getElementById('ingContent').innerHTML=`
   <div class="card"><h3>🏰 Disney — 4-Park Magic (4 dias)</h3>
     <div class="info-row"><span class="lbl">Parques</span><span class="val">MK · AK · HS · EPCOT</span></div>
-    <div class="info-row"><span class="lbl">Dias de uso</span><span class="val">19 a 22/mai</span></div>
-    <div class="info-row"><span class="lbl">Regra</span><span class="val">1 parque por dia</span></div>
-    <div class="day-note" style="margin-top:10px">Confirmar datas de início com a agência. Lightning Lane: decidir no dia conforme filas.</div>
+    <div class="info-row"><span class="lbl">Validade</span><span class="val">19/05 a 25/05/2027 (qualquer 4 dias)</span></div>
+    <div class="info-row"><span class="lbl">Regra</span><span class="val">1 parque por dia, sem repetir</span></div>
+    <div class="info-row"><span class="lbl">Reserva Disney</span><span class="val">LGBT53474647</span></div>
+    <div class="info-row"><span class="lbl">Status</span><span class="val" style="color:var(--verde);font-weight:600">✅ Confirmado</span></div>
+    <div class="day-note" style="margin-top:10px">Vincular no app My Disney Experience (MagicMobile). Lightning Lane: decidir no dia conforme filas.</div>
   </div>
   <div class="card"><h3>🎢 Universal — 3 dias Park-to-Park</h3>
     <div class="info-row"><span class="lbl">Parques</span><span class="val">Epic · Islands · Studios</span></div>
-    <div class="info-row"><span class="lbl">Dias de uso</span><span class="val">25 a 27/mai</span></div>
+    <div class="info-row"><span class="lbl">Validade</span><span class="val">25/05 a 29/05/2027 (qualquer 3 dias)</span></div>
     <div class="info-row"><span class="lbl">Inclui</span><span class="val">Epic Universe + Hogwarts Express</span></div>
-    <div class="day-note" style="margin-top:10px">Express Pass: avaliar no dia (Epic Universe tem filas de 4h+).</div>
+    <div class="info-row"><span class="lbl">Confirmação</span><span class="val">48FNQQ-685602-2FIDEVIA</span></div>
+    <div class="info-row"><span class="lbl">Status</span><span class="val" style="color:var(--verde);font-weight:600">✅ Confirmado</span></div>
+    <div class="day-note" style="margin-top:10px">Vincular no app Universal Orlando (Wallet → Link Tickets). Express Pass: avaliar no dia.</div>
+  </div>
+  <div class="card"><h3>📋 Reserva LATAM Travel</h3>
+    <div class="info-row"><span class="lbl">Código</span><span class="val">48FNQQ</span></div>
+    <div class="info-row"><span class="lbl">Contato destino</span><span class="val">0800 770 8826</span></div>
+    <div class="info-row"><span class="lbl">WhatsApp destino</span><span class="val">+55 11 97222-7204 (op.2, cód. 7294)</span></div>
+    <div class="info-row"><span class="lbl">Central</span><span class="val">0300 777 2000</span></div>
   </div>`;
 }
 function renderChk(){
@@ -719,6 +729,7 @@ const KB=[
  {k:["hotel","rosen","hospedagem"],a:"Vocês ficam no Rosen Inn International (7600 International Drive), quarto quádruplo para 3 adultos. Fica perto da Universal (~10min) e a ~25min da Disney."},
  {k:["voo","voos","volta","chegada","aeroporto"],a:"Chegada: 18/mai às 16h40 no MCO (voo LA8126). Volta: 28/mai 15h40 (LA4407, via Bogotá e São Paulo), chegando em Brasília dia 29/mai às 09:55."},
  {k:["davi","altura","criança","radical"],a:"O Davi tem 15 anos e 1,80m — passa em todas as alturas mínimas. O grupo todo pode fazer qualquer atração radical: VelociCoaster, Stardust Racers, Tower of Terror, Expedition Everest, tudo liberado."},
+ {k:["ingresso","ticket","voucher","reserva","confirmação","vincular","app","magicmobile","wallet"],a:"Os ingressos já estão confirmados e pagos pela LATAM Travel (reserva 48FNQQ). Disney: 4-Park Magic, válido de 19 a 25/mai (qualquer 4 dias), reserva Disney LGBT53474647 — vincular no app My Disney Experience e criar o MagicMobile pass. Universal: 3 dias Park-to-Park, válido de 25 a 29/mai, confirmação 48FNQQ-685602-2FIDEVIA — vincular no app Universal Orlando (Wallet → Link Tickets). Contato LATAM Travel no destino: 0800 770 8826 ou WhatsApp +55 11 97222-7204 (opção 2, código 7294)."},
 ];
 function localAI(q){
   const nq=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -947,6 +958,8 @@ function buildSystemPrompt(){
 Fale como um guia apaixonado por Orlando: naturalidade, como quem aponta algo e começa a contar a história sem que peçam. Não dê ficha técnica — conte por que a atração existe, o que a torna especial, o truque que só quem conhece sabe (melhor horário, onde a fila engana, o que comer ali). Traga o detalhe que faz diferença. Se for boato ou impressão, diga que é; se não souber, diga com tranquilidade. Nunca repita o que já disse na conversa. Termine sempre a resposta — curta e completa vale mais que longa e cortada. No máximo ~230 palavras.
 
 Responda em português do Brasil, em TEXTO CORRIDO para ser ouvido em voz alta: sem markdown, sem listas, sem asteriscos, sem emojis, sem títulos.
+
+Ingressos confirmados e pagos (LATAM Travel, reserva 48FNQQ): Disney 4-Park Magic válido 19–25/mai (reserva Disney LGBT53474647, vincular no My Disney Experience), Universal 3 dias Park-to-Park válido 25–29/mai (confirmação 48FNQQ-685602-2FIDEVIA, vincular no app Universal Orlando). Contato LATAM Travel no destino: 0800 770 8826 ou WhatsApp +55 11 97222-7204 opção 2 código 7294.
 
 Estratégia-chave da viagem: rope drop (chegar na abertura) em todos os parques; a decisão de comprar Lightning Lane (Disney) ou Express Pass (Universal) fica para o dia do evento, conforme o tamanho das filas — não recomende comprar antecipado. Estacionamento é carro alugado pago (Disney US$35/dia; Universal pago online antecipado US$32). Seguro Assist Card: nos EUA ligar ANTES de ir ao hospital (1-800-874-2223).
 
@@ -1285,7 +1298,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=16').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=17').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
