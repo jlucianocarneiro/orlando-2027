@@ -194,7 +194,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v17</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v18</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -729,7 +729,8 @@ const KB=[
  {k:["hotel","rosen","hospedagem"],a:"Vocês ficam no Rosen Inn International (7600 International Drive), quarto quádruplo para 3 adultos. Fica perto da Universal (~10min) e a ~25min da Disney."},
  {k:["voo","voos","volta","chegada","aeroporto"],a:"Chegada: 18/mai às 16h40 no MCO (voo LA8126). Volta: 28/mai 15h40 (LA4407, via Bogotá e São Paulo), chegando em Brasília dia 29/mai às 09:55."},
  {k:["davi","altura","criança","radical"],a:"O Davi tem 15 anos e 1,80m — passa em todas as alturas mínimas. O grupo todo pode fazer qualquer atração radical: VelociCoaster, Stardust Racers, Tower of Terror, Expedition Everest, tudo liberado."},
- {k:["ingresso","ticket","voucher","reserva","confirmação","vincular","app","magicmobile","wallet"],a:"Os ingressos já estão confirmados e pagos pela LATAM Travel (reserva 48FNQQ). Disney: 4-Park Magic, válido de 19 a 25/mai (qualquer 4 dias), reserva Disney LGBT53474647 — vincular no app My Disney Experience e criar o MagicMobile pass. Universal: 3 dias Park-to-Park, válido de 25 a 29/mai, confirmação 48FNQQ-685602-2FIDEVIA — vincular no app Universal Orlando (Wallet → Link Tickets). Contato LATAM Travel no destino: 0800 770 8826 ou WhatsApp +55 11 97222-7204 (opção 2, código 7294)."},
+ {k:["ingresso","ticket","voucher","reserva","confirmação","vincular","app","magicmobile","wallet"],a:"Os ingressos estão confirmados, pagos e com contrato assinado pela LATAM Travel (reserva 48FNQQ). Disney: 4-Park Magic, válido de 19 a 25/mai (qualquer 4 dias), reserva Disney LGBT53474647 — vincular no app My Disney Experience e criar o MagicMobile pass. Universal: 3 dias Park-to-Park, válido de 25 a 29/mai, confirmação 48FNQQ-685602-2FIDEVIA — vincular no app Universal Orlando (Wallet → Link Tickets). Os ingressos não permitem cancelamento, alteração ou reembolso. Contato LATAM Travel no destino: 0800 770 8826 ou WhatsApp +55 11 97222-7204 (opção 2, código 7294)."},
+ {k:["cancelar","cancelamento","reembolso","alterar","remarcar","trocar data","contrato"],a:"O contrato com a LATAM Travel foi assinado em 10/12/2026. Os ingressos Disney e Universal NÃO permitem cancelamento, alteração ou reembolso — é regra dos fornecedores. Para outros serviços, cancelamento com mais de 8 dias de antecedência permite reembolso em 30 dias (com multas dos fornecedores). Com menos de 48h, cobrança integral. Reclamações pós-viagem: até 30 dias do retorno, pelo e-mail grp_falecomalatamtravel@sac.latam.com."},
 ];
 function localAI(q){
   const nq=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -1298,7 +1299,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=17').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=18').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
