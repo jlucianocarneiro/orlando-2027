@@ -194,7 +194,7 @@ footer{text-align:center;padding:24px 16px;font-size:12px;color:var(--muted)}
 <!-- TOPBAR -->
 <div class="topbar">
   <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">&#9776;</button>
-  <span class="ttl">ORLANDO 2027 <span class="ver">v20</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
+  <span class="ttl">ORLANDO 2027 <span class="ver">v21</span><button class="refresh" onclick="forceUpdate(this)" aria-label="Atualizar" title="Buscar a versão mais nova">&#8635;</button></span>
   <button class="theme-btn" onclick="toggleTheme()" aria-label="Tema">&#9681;</button>
 </div>
 
@@ -726,7 +726,7 @@ const KB=[
  {k:["comida","comer","restaurante","almoço","jantar"],a:"Nos parques, prefira os quick service (Satu'li Canteen no Animal Kingdom é ótimo). No EPCOT, coma pelo World Showcase. Na Universal, experimente a butterbeer e o Leaky Cauldron na Diagon Alley."},
  {k:["compras","outlet","shopping","vineland"],a:"Reserve o domingo (23/mai) para compras: Vineland Premium Outlets (estacionamento grátis) e International Premium Outlets na I-Drive. O Walmart/Target é bom para compras de volume."},
  {k:["memorial day","feriado","24"],a:"O Memorial Day (24/mai, segunda) é feriado nacional americano — o dia mais lotado do período. Por isso foi reservado como dia livre (descanso ou compras), evitando os parques."},
- {k:["hotel","rosen","hospedagem","hotel orlando"],a:"A hospedagem está reservada pela LATAM Travel, mas os detalhes (nome do hotel, endereço, tipo de quarto) ainda não foram informados. Assim que Luciano receber a confirmação, o guia será atualizado. Se precisar de dicas de localização na International Drive ou proximidade dos parques, é só perguntar."},
+ {k:["hotel","rosen","hospedagem","hotel orlando","international drive","i-drive"],a:"Hospedagem confirmada no Rosen Inn International ★★★, 7600 International Drive, Orlando. Localização excelente na I-Drive, perto de restaurantes, lojas e fácil acesso aos parques. Check-in a partir das 16h, check-out até as 11h (horários padrão — confirmar com a LATAM Travel). Reserva feita pela LATAM Travel (Juliana Brandão)."},
  {k:["voo","voos","volta","chegada","aeroporto","mco"],a:"Ida: 18/mai BSB 04:35 → MCO 16:20 (LA8126, Economy LIGHT). Volta: 28/mai MCO 15:40 → BSB 11:25 do dia 29 (LA4407, via Bogotá e São Paulo). 3 adultos, R$ 10.599,18 total. Luciano é LATAM Pass Platinum: embarque Grupo 2, check-in preferencial, sala VIP LATAM (Luciano + 1 acompanhante). Upgrade indisponível em tarifa LIGHT."},
  {k:["davi","altura","criança","radical"],a:"O Davi tem 15 anos e 1,80m — passa em todas as alturas mínimas. O grupo todo pode fazer qualquer atração radical: VelociCoaster, Stardust Racers, Tower of Terror, Expedition Everest, tudo liberado."},
  {k:["ingresso","ticket","voucher","reserva","confirmação","vincular","app","magicmobile","wallet"],a:"Os ingressos estão confirmados, pagos e com contrato assinado pela LATAM Travel (reserva 48FNQQ). Disney: 4-Park Magic, válido de 19 a 25/mai (qualquer 4 dias), reserva Disney LGBT53474647 — vincular no app My Disney Experience e criar o MagicMobile pass. Universal: 3 dias Park-to-Park, válido de 25 a 29/mai, confirmação 48FNQQ-685602-2FIDEVIA — vincular no app Universal Orlando (Wallet → Link Tickets). Os ingressos não permitem cancelamento, alteração ou reembolso. Contato LATAM Travel no destino: 0800 770 8826 ou WhatsApp +55 11 97222-7204 (opção 2, código 7294)."},
@@ -966,7 +966,7 @@ function buildSystemPrompt(){
   }).join('\n\n');
   const agora=new Date();
   const dh=agora.toLocaleString('pt-BR',{dateStyle:'full',timeStyle:'short'});
-  return `Você é o guia turístico pessoal e consultor de benefícios financeiros da viagem a Orlando (Flórida, EUA), de 18 a 28 de maio de 2027. Os viajantes são Luciano, Greice e o filho dela, Davi (15 anos, 1,80m — passa em todas as alturas, o grupo pode fazer qualquer atração radical). Hospedagem reservada pela LATAM Travel (detalhes a confirmar). Terão carro alugado.
+  return `Você é o guia turístico pessoal e consultor de benefícios financeiros da viagem a Orlando (Flórida, EUA), de 18 a 28 de maio de 2027. Os viajantes são Luciano, Greice e o filho dela, Davi (15 anos, 1,80m — passa em todas as alturas, o grupo pode fazer qualquer atração radical). Hospedagem confirmada no Rosen Inn International ★★★ (7600 International Drive). Terão carro alugado.
 
 Fale como um guia apaixonado por Orlando: naturalidade, como quem aponta algo e começa a contar a história sem que peçam. Não dê ficha técnica — conte por que a atração existe, o que a torna especial, o truque que só quem conhece sabe (melhor horário, onde a fila engana, o que comer ali). Traga o detalhe que faz diferença. Se for boato ou impressão, diga que é; se não souber, diga com tranquilidade. Nunca repita o que já disse na conversa. Termine sempre a resposta — curta e completa vale mais que longa e cortada. No máximo ~230 palavras.
 
@@ -1323,7 +1323,7 @@ function doInstall(){
   if(_deferredPrompt){_deferredPrompt.prompt();_deferredPrompt=null;}
 }
 if('serviceWorker' in navigator){
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=20').catch(()=>{}));
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js?v=21').catch(()=>{}));
 }
 async function forceUpdate(btn){
   if(btn)btn.classList.add('spin');
